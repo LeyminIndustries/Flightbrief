@@ -17,7 +17,7 @@
  color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 *{box-sizing:border-box}
 html{background:#e9eef5}
-body{margin:0 auto;max-width:1240px;min-height:100vh;padding:34px 34px 56px;color:var(--ink);
+body{margin:0 auto;max-width:1500px;min-height:100vh;padding:30px 22px 56px;color:var(--ink);
  font:17px/1.45 -apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
  background:linear-gradient(180deg,#fff 0%,#eef2f8 55%,#e3eaf3 100%) fixed}
 header{display:flex;align-items:center;gap:18px;margin:2px 0 28px}
@@ -57,17 +57,24 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.4 ui-monospace,Menlo
 .pv canvas{display:block;width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 16px rgba(20,60,110,.14);cursor:pointer}
 .pv .status{margin:6px 0;text-align:center}
 .tip{color:var(--mute);font-size:14.5px;text-align:center;margin:10px 0 0}
-/* iPad layout: controls on the left, large preview on the right */
-.layout{display:grid;grid-template-columns:minmax(320px,380px) minmax(0,1fr);gap:26px;align-items:start}
-.side{position:sticky;top:max(20px,env(safe-area-inset-top,0px))}
+/* iPad layout: controls across the top, preview full width below */
+.layout{display:block}
+.side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch;margin-bottom:22px}
+.side .card{margin-bottom:0;padding:18px}
+.side .hint,.side .card .status{margin-left:0}
+.side .hint{margin-top:4px}
+.side .btn{padding:15px 10px;font-size:17px}
+.act{display:flex;flex-direction:column;justify-content:center}
+.act #msg{margin:12px 0 0}
+#diag{margin:0 0 22px}
 .main{min-width:0}
 .empty{display:block;text-align:center;padding:64px 28px;border:2px dashed #c9d5e4;border-radius:22px;color:var(--mute);background:rgba(255,255,255,.55)}
 .empty strong{display:block;color:var(--deep);font-size:20px;margin-bottom:6px}
-.pv{max-width:980px;margin:0 auto}
-.btn.half{width:auto}
+#out{padding:18px}
+.pv{max-width:none;margin:0}
 #out .actions{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}
 #out .actions .btn{margin-top:10px}
-@media (max-width:900px){.layout{grid-template-columns:1fr}.side{position:static}body{padding:26px 20px 48px}}
+@media (max-width:760px){.side{grid-template-columns:1fr}body{padding:26px 16px 48px}}
 </style>
 </head>
 <body>
@@ -90,17 +97,19 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.4 ui-monospace,Menlo
 </div>
 
 <div class="card">
-  <h2><span class="step">2</span>NG differences PDF</h2>
-  <p class="hint">Choose it once. It is saved on this device and reused until you replace it.</p>
-  <label class="btn" for="ng">Choose or replace PDF</label>
+  <h2><span class="step">2</span>NG differences</h2>
+  <p class="hint">Choose it once. It is saved on this device; choose again to replace it.</p>
+  <label class="btn" for="ng">Choose PDF</label>
   <input id="ng" type="file" accept="application/pdf">
   <p class="status" id="ngs">Nothing saved.</p>
 </div>
 
-<button class="btn main" id="go" disabled>Loading Python…</button>
-<p class="status" id="msg"></p>
-<pre id="diag" style="display:none"></pre>
+<div class="card act">
+  <button class="btn main" id="go" disabled>Loading Python…</button>
+  <p class="status" id="msg"></p>
 </div>
+</div>
+<pre id="diag" style="display:none"></pre>
 
 <div class="main">
 <div class="empty" id="empty"><strong>Your preview appears here</strong>Choose the FlightGroup PDF, then tap Process PDF. The yoke sheet and briefing show here before you save them.</div>
@@ -240,7 +249,10 @@ async function renderPdf(file, box, run) {
     for (let i = 1; i <= pdf.numPages; i++) {
       const page = await pdf.getPage(i);
       const base = page.getViewport({scale: 1});
-      const vp = page.getViewport({scale: (width / base.width) * dpr});
+      let s = (width / base.width) * dpr;
+      const area = base.width * s * base.height * s;
+      if (area > 12e6) s *= Math.sqrt(12e6 / area);
+      const vp = page.getViewport({scale: s});
       const c = document.createElement('canvas');
       c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
       c.onclick = () => deliver(file);
