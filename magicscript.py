@@ -1008,63 +1008,46 @@ def flight_panel(c, x, y, w, h, d):
     name_bottom = top
     line(c, right_x, bottom_y, right_x, top)
 
+    # Header: "red box" sits above D = and A =.
+    hdr_h = 13
+    hdr_bottom = top - hdr_h
+    line(c, right_x, hdr_bottom, x + w, hdr_bottom)
+    fit_text(c, "red box", right_x + 7, hdr_bottom + 4,
+             right_w - 14, 9, 6, 4.5, "Helvetica-Bold")
+
     # D =
-    d_top = name_bottom
-    d_bottom = d_top - d_h
+    d_bottom = hdr_bottom - d_h
     line(c, right_x, d_bottom, x + w, d_bottom)
     fit_text(c, "D =", right_x + 6, d_bottom + 6,
              25, 9, 6, 4.5, "Helvetica-Bold")
     line(c, right_x + 28, d_bottom + 6, x + w - 7, d_bottom + 6)
 
     # A =
-    a_top = d_bottom
-    a_bottom = a_top - a_h
-
-    # Literal text from the physical yoke marking:
-    # "red box" is text only and sits immediately ABOVE A =.
-    fit_text(
-        c,
-        "red box",
-        right_x + 42,
-        a_top - 11,
-        right_w - 48,
-        9,
-        5.5,
-        4.0,
-        "Helvetica-Bold"
-    )
-
+    a_bottom = d_bottom - a_h
     line(c, right_x, a_bottom, x + w, a_bottom)
     fit_text(c, "A =", right_x + 6, a_bottom + 6,
              25, 9, 6, 4.5, "Helvetica-Bold")
     line(c, right_x + 28, a_bottom + 6, x + w - 7, a_bottom + 6)
 
     # CTOT
-    ctot_top = a_bottom
-    ctot_bottom = ctot_top - ctot_h
+    ctot_bottom = a_bottom - ctot_h
     line(c, right_x, ctot_bottom, x + w, ctot_bottom)
     fit_text(c, "CTOT:", right_x + 6, ctot_bottom + 8,
              right_w - 12, 10, 6, 4.5, "Helvetica-Bold")
     line(c, right_x + 32, ctot_bottom + 7, x + w - 7, ctot_bottom + 7)
 
-    # Blank manual writing area before SPECIALS.
-    blank_top = ctot_bottom
-    blank_bottom = blank_top - blank_h
-    line(c, right_x, blank_bottom, x + w, blank_bottom)
-
-    # SPECIALS
-    specials_top = blank_bottom
-    specials_bottom = specials_top - specials_h
+    # SPECIALS takes the remaining height above PBAY / DGR.
+    specials_bottom = bottom_y + 38
     line(c, right_x, specials_bottom, x + w, specials_bottom)
-    fit_text(c, "SPECIALS", right_x + 7, specials_bottom + specials_h - 14,
+    fit_text(c, "SPECIALS", right_x + 7, ctot_bottom - 14,
              right_w - 14, 10, 6, 4.5, "Helvetica-Bold")
 
     # PBAY / DGR bottom boxes.
     line(c, right_x + right_w / 2, bottom_y,
          right_x + right_w / 2, specials_bottom)
-    fit_text(c, "PBAY", right_x + 5, bottom_y + 7,
+    fit_text(c, "PBAY", right_x + 5, specials_bottom - 13,
              right_w / 2 - 10, 9, 5.5, 4.5, "Helvetica-Bold")
-    fit_text(c, "DGR", right_x + right_w / 2 + 5, bottom_y + 7,
+    fit_text(c, "DGR", right_x + right_w / 2 + 5, specials_bottom - 13,
              right_w / 2 - 10, 9, 5.5, 4.5, "Helvetica-Bold")
 
 def create_yoke(output):
