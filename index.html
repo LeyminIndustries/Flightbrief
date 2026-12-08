@@ -60,12 +60,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.4 ui-monospace,Menlo
 /* iPad layout: controls across the top, preview full width below */
 .layout{display:block}
 .side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch;margin-bottom:22px}
-.side .card{margin-bottom:0;padding:18px}
-.side .hint,.side .card .status{margin-left:0}
+.side .card{margin-bottom:0;padding:18px;display:flex;flex-direction:column}
+.side .hint{margin-left:0}
+.side .card .status,.side #msg{margin:auto 0 10px;text-align:left}
 .side .hint{margin-top:4px}
 .side .btn{padding:15px 10px;font-size:17px}
-.act{display:flex;flex-direction:column;justify-content:center}
-.act #msg{margin:12px 0 0}
 #diag{margin:0 0 22px}
 .main{min-width:0}
 .empty{display:block;text-align:center;padding:64px 28px;border:2px dashed #c9d5e4;border-radius:22px;color:var(--mute);background:rgba(255,255,255,.55)}
@@ -91,22 +90,24 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.4 ui-monospace,Menlo
 <div class="card">
   <h2><span class="step">1</span>FlightGroup PDF</h2>
   <p class="hint">Pick today’s PDF from Files or Downloads.</p>
+  <p class="status" id="fgs">No file chosen.</p>
   <label class="btn" for="fg">Choose PDF</label>
   <input id="fg" type="file" accept="application/pdf">
-  <p class="status" id="fgs">No file chosen.</p>
 </div>
 
 <div class="card">
   <h2><span class="step">2</span>NG differences</h2>
   <p class="hint">Choose it once. It is saved on this device; choose again to replace it.</p>
+  <p class="status" id="ngs">Nothing saved.</p>
   <label class="btn" for="ng">Choose PDF</label>
   <input id="ng" type="file" accept="application/pdf">
-  <p class="status" id="ngs">Nothing saved.</p>
 </div>
 
 <div class="card act">
-  <button class="btn main" id="go" disabled>Loading Python…</button>
+  <h2><span class="step">3</span>Process</h2>
+  <p class="hint">Builds the yoke sheet and briefing on this device.</p>
   <p class="status" id="msg"></p>
+  <button class="btn main" id="go" disabled>Loading Python…</button>
 </div>
 </div>
 <pre id="diag" style="display:none"></pre>
