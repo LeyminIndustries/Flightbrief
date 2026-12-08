@@ -329,6 +329,7 @@ def extract_flight(text, flight_info):
         data["alt2_fuel"] = None
         data["alt2_distance"] = None
         data["alt2_time"] = None
+        data["scheduled_arrival"] = None
 
 
     # --------------------------------------------------------
@@ -833,8 +834,8 @@ def flight_panel(c, x, y, w, h, d):
         if key in ("sid", "star"):
             # Allow a line break after each dot, never mid-word.
             value = value.replace(".", ". ").replace(".  ", ". ")
-        fit_text(c, value, bx + 5, route_y + route_h - 18,
-                 bw - 10, route_h - 12, 7, 4.5, "Helvetica-Bold")
+        fit_text(c, value, bx + 5, route_y + route_h - 16,
+                 bw - 10, 17, 7, 4.5, "Helvetica-Bold")
 
     # --------------------------------------------------------
     # FUEL / ALTERNATE ROW — LOCKED MASTER LAYOUT
@@ -954,14 +955,20 @@ def flight_panel(c, x, y, w, h, d):
         (cont_x, "CONT", small_w),
         (taxi_x, "TAXI", small_w),
         (extra_x, "EXTRA", small_w),
-        (notes_x, "CPT", notes_w),
+        (notes_x, "", notes_w),
     ):
         c.rect(xx, info_bottom, width, info_h)
-        fit_text(c, label, xx + 6, info_top - 12,
-                 width - 12, 10, 5.5, 4.5, "Helvetica-Bold")
+        if label:
+            fit_text(c, label, xx + 6, info_top - 12,
+                     width - 12, 10, 5.5, 4.5, "Helvetica-Bold")
 
-    fit_text(c, d.get("captain", ""), notes_x + 6, info_top - 24,
-             notes_w - 12, 9, 7, 3.5, "Helvetica-Bold")
+    # Crew names: CPT on the first line, F/O on the second.
+    for row, (tag, key) in enumerate((("CPT", "captain"),
+                                      ("F/O", "first_officer"))):
+        base = info_top - 14 - row * 13
+        fit_text(c, tag, notes_x + 6, base, 22, 9, 6, 4.5, "Helvetica-Bold")
+        fit_text(c, d.get(key, ""), notes_x + 30, base,
+                 notes_w - 36, 9, 7, 3.5, "Helvetica-Bold")
     fit_text(c, d.get("cont_fuel", ""), cont_x + 6, info_top - 27,
              small_w - 12, 12, 7, 4.5, "Helvetica-Bold")
     fit_text(c, d.get("taxi", ""), taxi_x + 6, info_top - 27,
@@ -1065,231 +1072,6 @@ def create_yoke(output):
         d = flights[i] if i < len(flights) else None
         x, y = positions[i]
         flight_panel(c, x, y, panel_w, panel_h, d)
-    c.save()
-
-
-# ============================================================
-# GRID YOKE — ALTERNATIVE LAYOUT (spreadsheet-style, 6 columns)
-# ============================================================
-# Selected with:  python magicscript.py FlightGroup.pdf --yoke=grid
-# Four flights per A4 page, each panel a 25-row grid.  Boxes the script
-# cannot fill from the FlightGroup PDF are left blank for writing in.
-
-from reportlab.lib.colors import HexColor, black
-
-GRID_BLUE = HexColor("#b4c7e7")
-GRID_GREEN = HexColor("#c5e0b4")
-GRID_YELLOW = HexColor("#ffe699")
-GRID_GREY = HexColor("#e4e9f0")
-
-# Relative column widths and row heights of the grid.
-GRID_COLS = (62, 66, 56, 71, 67, 70)
-GRID_ROWS = [26.6] * 8 + [22] + [20.8] * 12 + [25] * 4
-
-GRID_LIST_LABELS = ("ATLR", "FUEL", "CTOT", "FINAL", "PAX", "INF", "M/A",
-                    "UM", "WHC F", "WHC N", "CARGO", "IRG")
-
-# Fixed airport information that is not in the FlightGroup PDF.
-# Keyed by IATA code.  Add or correct airports here.
-#   atis = ATIS frequency printed in the DEP / ARR ATIS row
-#   tl   = transition level printed under the arrival time
-AIRPORT_INFO = {
-    "JNB": {"atis": "126.20", "tl": "TL90"},
-    "CPT": {"atis": "127.60/127.00", "tl": "TL85"},
-    "MRU": {"atis": "", "tl": "FL50"},
-}
-
-# ICAO -> IATA codes used when the FlightGroup PDF itself does not pair
-# them (pairs such as "FAOR/JNB" found in the PDF always take priority).
-ICAO_TO_IATA = {
-    "FAOR": "JNB", "FACT": "CPT", "FALE": "DUR", "FAPE": "PLZ",
-    "FAEL": "ELS", "FAGG": "GRJ", "FABL": "BFN", "FAKN": "MQP",
-    "FALA": "HLA", "FAKM": "KIM", "FAUP": "UTN", "FAPP": "PTG",
-    "FIMP": "MRU", "FMEE": "RUN", "FMMI": "TNR", "FQMA": "MPM",
-    "FVRG": "HRE", "FVFA": "VFA", "FBSK": "GBE", "FYWH": "WDH",
-    "FLKK": "LUN", "FDSK": "SHO", "FXMM": "MSU", "FQVL": "VNX",
-}
-
-
-def build_iata_map(all_text):
-    mapping = dict(ICAO_TO_IATA)
-    for icao, iata in re.findall(r"\b([A-Z]{4})/([A-Z]{3})\b", all_text):
-        mapping[icao] = iata
-    return mapping
-
-
-def grid_panel(c, x, y, w, h, d, sector, iata):
-    d = d or {}
-    diffs = d.get("aircraft_differences") or {}
-
-    total_w = float(sum(GRID_COLS))
-    colx = [x]
-    for cw in GRID_COLS:
-        colx.append(colx[-1] + w * cw / total_w)
-    scale = h / float(sum(GRID_ROWS))
-    rowtop = [y + h]
-    for rh in GRID_ROWS:
-        rowtop.append(rowtop[-1] - rh * scale)
-
-    BOLD, VALUE = "Helvetica-Bold", "Helvetica-BoldOblique"
-
-    def box(c0, c1, r0, r1, text=None, size=7, font=BOLD, fill=None,
-            align="center", label=None):
-        bx, bw = colx[c0], colx[c1 + 1] - colx[c0]
-        top, bottom = rowtop[r0], rowtop[r1 + 1]
-        bh = top - bottom
-        if fill is not None:
-            c.setFillColor(fill)
-            c.rect(bx, bottom, bw, bh, stroke=0, fill=1)
-            c.setFillColor(black)
-        c.setLineWidth(0.5)
-        c.rect(bx, bottom, bw, bh)
-        if label:
-            fit_text(c, label, bx + 2.5, top - 7, bw - 5, 6,
-                     5, 4, BOLD)
-        if text not in (None, ""):
-            text = str(text)
-            baseline = bottom + (bh - size * 0.72) / 2.0
-            if label:
-                baseline -= 2
-            fit_text(c, text, bx + 2.5, baseline, bw - 5, size * 1.15,
-                     size, 4, font, align=align)
-
-    def diff(key):
-        return _clean_diff_value(diffs.get(key))
-
-    def code(icao):
-        icao = (str(icao or "").split("/")[0]).strip().upper()
-        return iata.get(icao, icao)
-
-    dep, arr = code(d.get("departure")), code(d.get("destination"))
-    dep_info, arr_info = AIRPORT_INFO.get(dep, {}), AIRPORT_INFO.get(arr, {})
-    flight_no = re.sub(r"^[A-Z]+", "", str(d.get("flight") or ""))
-    reg = str(d.get("registration") or "").replace("-", "").upper()
-    elev = d.get("destination_elevation")
-
-    # Rows 1-2: flight, sector, bays, final fuel, crew.
-    box(0, 0, 0, 0, flight_no, 9)
-    box(1, 1, 0, 0, sector if d else "", 9)
-    box(2, 2, 0, 0)
-    box(3, 3, 0, 0)
-    box(4, 4, 0, 0, "FINAL FUEL", 5.5, fill=GRID_GREEN)
-    box(5, 5, 0, 0)
-    box(0, 1, 1, 1, d.get("captain"), 7, align="left")
-    box(2, 2, 1, 1, "DEP BAY", 5.5)
-    box(3, 3, 1, 1, "ARR BAY", 5.5)
-    box(4, 5, 1, 1, "", 7)
-
-    # Rows 3-8: route, times, alternates, clearance.
-    box(0, 0, 2, 2, "DEP", 7, fill=GRID_BLUE)
-    box(1, 1, 2, 2)
-    box(2, 2, 2, 2, "FL", 7, fill=GRID_BLUE)
-    box(3, 3, 2, 2, d.get("flight_level"), 9)
-    box(4, 4, 2, 2)
-    box(5, 5, 2, 2, "ARR", 7, fill=GRID_BLUE)
-
-    box(0, 0, 3, 3, dep, 9, VALUE)
-    box(1, 1, 3, 3)
-    box(2, 2, 3, 3, "EET", 7, fill=GRID_BLUE)
-    box(3, 3, 3, 3, d.get("flight_time"), 9)
-    box(4, 4, 3, 3)
-    box(5, 5, 3, 3, arr, 9, VALUE)
-
-    box(0, 0, 4, 4, d.get("etd"), 9, VALUE)
-    box(1, 1, 4, 4, "PLAN PAX", 5)
-    box(2, 2, 4, 4, "ALT 1", 6.5)
-    box(3, 3, 4, 4, str(d.get("alt1_airport") or "").split("/")[0], 7.5)
-    box(4, 4, 4, 4, d.get("alt1_fuel"), 7.5)
-    box(5, 5, 4, 4, d.get("scheduled_arrival"), 9, VALUE)
-
-    box(0, 0, 5, 5, reg[-3:] if reg else "", 7.5)
-    box(1, 1, 5, 5, d.get("pax"), 7.5, VALUE)
-    box(2, 2, 5, 5, "ALT2", 6.5)
-    box(3, 3, 5, 5, str(d.get("alt2_airport") or "").split("/")[0], 7.5)
-    box(4, 4, 5, 5, d.get("alt2_fuel"), 7.5)
-    box(5, 5, 5, 5, arr_info.get("tl", ""), 7.5)
-
-    box(0, 0, 6, 6)
-    box(1, 4, 6, 7, label="CLEARANCE")
-    box(5, 5, 6, 6, f"({elev}')" if elev else "", 7.5)
-    box(0, 0, 7, 7, fill=GRID_GREEN)
-    box(5, 5, 7, 7, _fmt_weight(d.get("max_ldw")), 8, VALUE, fill=GRID_GREEN)
-
-    # Row 9: ATIS / cabin headings.
-    box(0, 1, 8, 8, "DEP ATIS", 5, fill=GRID_GREY)
-    box(2, 2, 8, 8, dep_info.get("atis", ""), 6)
-    box(3, 3, 8, 8, arr_info.get("atis", ""), 6)
-    box(4, 4, 8, 8, "ARR ATIS", 5, fill=GRID_GREY)
-    box(5, 5, 8, 8, "CABIN", 5.5, fill=GRID_GREEN)
-
-    # Rows 10-21: write-in area with the load list.
-    first, last = 9, 9 + len(GRID_LIST_LABELS) - 1
-    box(0, 0, first, last)
-    box(1, 1, first, last)
-    for i, label in enumerate(GRID_LIST_LABELS):
-        box(2, 2, first + i, first + i, label, 5.5,
-            fill=GRID_GREEN if i < 4 else None)
-        box(3, 3, first + i, first + i)
-    box(4, 4, first, last)
-    box(5, 5, first, last)
-
-    # Rows 22-25: weights and aircraft differences.
-    r = last + 1
-    italic = "Helvetica-BoldOblique"
-    box(0, 0, r, r, diff("Certification"), 6.5, italic, fill=GRID_YELLOW)
-    box(1, 1, r, r, "CAT", 6)
-    box(2, 2, r, r, diff("Category of Aircraft"), 6.5)
-    box(3, 3, r, r, "IFS FUEL", 5.5, italic)
-    box(4, 4, r, r, "V1", 6)
-    box(5, 5, r, r, diff("V1 Aural enabled"), 6.5, fill=GRID_YELLOW)
-
-    box(0, 0, r + 1, r + 1, _fmt_weight(d.get("max_tow")), 6.5, italic)
-    box(1, 1, r + 1, r + 1, "DUAL BATT", 5.5)
-    box(2, 2, r + 1, r + 1, diff("Dual Battery"), 6.5)
-    box(3, 3, r + 1, r + 1)
-    box(4, 4, r + 1, r + 1, "1000", 6)
-    box(5, 5, r + 1, r + 1, diff("‘1000ft’ radio call"), 6.5)
-
-    box(0, 0, r + 2, r + 2, _fmt_weight(d.get("max_ldw")), 6.5, italic)
-    box(1, 1, r + 2, r + 2, "FLAP 15", 6)
-    box(2, 2, r + 2, r + 2, diff("Flap 15 Normal Landing"), 6.5, italic)
-    box(3, 3, r + 2, r + 2, "RECOM FUEL", 5, italic)
-    box(4, 4, r + 2, r + 2, "500", 6)
-    box(5, 5, r + 2, r + 2, diff("‘500ft’ radio call"), 6.5, fill=GRID_YELLOW)
-
-    box(0, 0, r + 3, r + 3, _fmt_weight(d.get("max_zfw")), 6.5, italic)
-    box(1, 1, r + 3, r + 3, "SFP", 6)
-    box(2, 2, r + 3, r + 3, _display_difference(
-        "Short Field Performance (SFP)", diffs.get("Short Field Performance (SFP)")) or "", 6.5)
-    box(3, 3, r + 3, r + 3)
-    box(4, 4, r + 3, r + 3, "MIN", 6)
-    box(5, 5, r + 3, r + 3, diff("‘Minimums’ radio call"), 6.5)
-
-    # Heavier outline around the whole panel.
-    c.setLineWidth(1.2)
-    c.rect(x, y, w, h)
-    c.setLineWidth(1)
-
-
-def create_grid_yoke(output):
-    flights = output["flights"]
-    iata = output.get("iata") or dict(ICAO_TO_IATA)
-    c = canvas.Canvas("FlightYoke.pdf", pagesize=A4)
-    page_w, page_h = A4
-    margin = 18
-    gap = 10
-    panel_w = (page_w - (2 * margin) - gap) / 2
-    panel_h = (page_h - (2 * margin) - gap) / 2
-    positions = [
-        (margin, margin + panel_h + gap),
-        (margin + panel_w + gap, margin + panel_h + gap),
-        (margin, margin),
-        (margin + panel_w + gap, margin),
-    ]
-    for i in range(4):
-        d = flights[i] if i < len(flights) else None
-        px, py = positions[i]
-        grid_panel(c, px, py, panel_w, panel_h, d, i + 1, iata)
     c.save()
 
 
@@ -2193,6 +1975,25 @@ def extract_equipment(text):
 # BUILD FINAL DATA — KEEP FLIGHTYOKE DATA UNCHANGED
 # ============================================================
 
+def extract_first_officers(page_texts):
+    """Map flight number -> first officer name from the FLIGHT INFORMATION
+    pages ("Flight: SFR810 ... First Officer: Name")."""
+    result = {}
+    for text in page_texts:
+        for m in re.finditer(
+            r"Flight:\s*(?P<flight>[A-Z]{2,4}\d{3,4})\b(?P<body>.*?)"
+            r"First Officer:[ \t]*(?P<fo>[^\r\n]*)",
+            text,
+            re.DOTALL,
+        ):
+            if len(m.group("body")) > 300:
+                continue
+            name = m.group("fo").strip()
+            if name:
+                result[m.group("flight").upper()] = name.upper()
+    return result
+
+
 def build_results(pdf_file):
     reader = PdfReader(pdf_file)
     page_texts = [page.extract_text() or "" for page in reader.pages]
@@ -2205,9 +2006,12 @@ def build_results(pdf_file):
     aircraft_map = build_dynamic_aircraft_map(ng_pdf) if ng_pdf else {}
 
     results = []
+    first_officers = extract_first_officers(page_texts)
 
     for flight in flights:
         data = extract_flight(flight["text"], flight)
+        data["first_officer"] = first_officers.get(
+            str(data.get("flight", "")).upper(), "")
         data["equipment"] = extract_equipment(flight["text"])
 
         diff_data = aircraft_difference_data(
@@ -2237,7 +2041,6 @@ def build_results(pdf_file):
         "notams": notams,
         "weather": weather,
         "ng_pdf": str(ng_pdf) if ng_pdf else None,
-        "iata": build_iata_map(all_text),
     }
 
 
@@ -2815,12 +2618,7 @@ def find_flightgroup_pdf(folder):
 
 def main():
     folder = Path(".")
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    style = "standard"
-    for a in sys.argv[1:]:
-        if a.startswith("--yoke="):
-            style = a.split("=", 1)[1].strip().lower()
-    pdf_file = Path(args[0]) if args else find_flightgroup_pdf(folder)
+    pdf_file = Path(sys.argv[1]) if len(sys.argv) > 1 else find_flightgroup_pdf(folder)
 
     if pdf_file is None or not pdf_file.exists():
         raise FileNotFoundError("No FlightGroup PDF found.")
@@ -2828,10 +2626,7 @@ def main():
     output = build_results(str(pdf_file))
 
     # FlightYoke uses the current shared four-panel layout.
-    if style == "grid":
-        create_grid_yoke(output)
-    else:
-        create_yoke(output)
+    create_yoke(output)
     create_briefing(output, str(pdf_file))
 
     print()
@@ -2839,7 +2634,6 @@ def main():
     print("       FLIGHTBRIEF COMPLETE")
     print("==========================================")
     print("FlightGroup:", pdf_file.name)
-    print("Yoke style:", style)
     print("Flights found:", len(output["flights"]))
     print("Aircraft differences PDF:", output.get("ng_pdf") or "NOT FOUND")
     print("NOTAMs retained:", len(output["notams"]))
