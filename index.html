@@ -17,21 +17,21 @@
  color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 *{box-sizing:border-box}
 html{background:#e9eef5}
-body{margin:0 auto;max-width:560px;min-height:100vh;padding:26px 18px 48px;color:var(--ink);
- font:16px/1.45 -apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+body{margin:0 auto;max-width:1240px;min-height:100vh;padding:34px 34px 56px;color:var(--ink);
+ font:17px/1.45 -apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
  background:linear-gradient(180deg,#fff 0%,#eef2f8 55%,#e3eaf3 100%) fixed}
-header{display:flex;align-items:center;gap:14px;margin:4px 0 22px}
-header img{width:68px;height:68px;border-radius:16px;box-shadow:0 8px 18px rgba(15,60,120,.28),0 0 0 1px rgba(15,60,120,.10)}
-h1{font-size:28px;line-height:1.1;margin:0;color:var(--deep);letter-spacing:-.4px}
-p.sub{color:var(--mute);margin:3px 0 0;font-size:14.5px}
-.card{background:linear-gradient(180deg,#fff,#f6f9fd);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:16px;
+header{display:flex;align-items:center;gap:18px;margin:2px 0 28px}
+header img{width:88px;height:88px;border-radius:20px;box-shadow:0 8px 18px rgba(15,60,120,.28),0 0 0 1px rgba(15,60,120,.10)}
+h1{font-size:36px;line-height:1.1;margin:0;color:var(--deep);letter-spacing:-.4px}
+p.sub{color:var(--mute);margin:4px 0 0;font-size:16.5px}
+.card{background:linear-gradient(180deg,#fff,#f6f9fd);border:1px solid var(--line);border-radius:22px;padding:22px;margin-bottom:20px;
  box-shadow:0 10px 24px rgba(20,60,110,.10),inset 0 1px 0 #fff}
-.card h2{display:flex;align-items:center;gap:10px;font-size:16.5px;margin:0 0 4px;color:var(--deep)}
-.step{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13.5px;font-weight:700;
+.card h2{display:flex;align-items:center;gap:12px;font-size:19px;margin:0 0 4px;color:var(--deep)}
+.step{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13.5px;font-weight:700;
  background:linear-gradient(180deg,#0b3f8f,#1370c8 50%,#3fd0ee);box-shadow:0 0 0 2px #fff,0 0 0 3px #cfd8e4,0 3px 6px rgba(15,60,120,.3)}
-.hint{color:var(--mute);font-size:13.5px;margin:0 0 12px 36px}
+.hint{color:var(--mute);font-size:15px;margin:2px 0 14px 40px}
 input[type=file]{display:none}
-.btn{position:relative;display:block;width:100%;text-align:center;padding:14px;border-radius:14px;font:600 16px/1.2 inherit;font-family:inherit;
+.btn{position:relative;display:block;width:100%;text-align:center;padding:17px;border-radius:16px;font-weight:600;font-size:18px;line-height:1.2;font-family:inherit;
  color:#0b4fa8;border:1px solid #c5d0de;cursor:pointer;-webkit-tap-highlight-color:transparent;
  background:linear-gradient(180deg,#fff,#edf2f8);box-shadow:0 3px 8px rgba(20,60,110,.12),inset 0 1px 0 #fff}
 .btn:active{transform:translateY(1px)}
@@ -41,22 +41,33 @@ input[type=file]{display:none}
 .btn.main::before{content:"";position:absolute;left:6px;right:6px;top:3px;height:48%;border-radius:12px 12px 40px 40px/12px 12px 18px 18px;
  background:linear-gradient(180deg,rgba(255,255,255,.65),rgba(255,255,255,.08));pointer-events:none}
 .btn:disabled{filter:grayscale(.75);opacity:.55;cursor:default;box-shadow:none}
-.status{font-size:14px;color:var(--mute);margin:10px 0 0;word-break:break-word}
-.card .status{margin-left:36px}
+.status{font-size:15.5px;color:var(--mute);margin:10px 0 0;word-break:break-word}
+.card .status{margin-left:40px}
 #msg{text-align:center;margin:12px 0 0}
 .ok{color:var(--ok)}.err{color:var(--err)}
-pre{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,monospace;color:var(--mute);margin:12px 0 0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.4 ui-monospace,Menlo,monospace;color:var(--mute);margin:12px 0 0}
 #out{display:none}
 #out .btn{margin-top:10px}
 .tabs{display:flex;gap:4px;padding:4px;margin:10px 0 12px;border-radius:14px;background:linear-gradient(180deg,#e4eaf3,#f1f5fa);border:1px solid var(--line);box-shadow:inset 0 2px 4px rgba(20,60,110,.10)}
-.tab{position:relative;flex:1;padding:10px 6px;border:0;border-radius:11px;background:transparent;color:var(--mute);font:600 15px/1.2 inherit;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tab{position:relative;flex:1;padding:13px 6px;border:0;border-radius:12px;background:transparent;color:var(--mute);font-weight:600;font-size:17px;line-height:1.2;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tab.on{color:#fff;text-shadow:0 1px 2px rgba(0,30,80,.5);overflow:hidden;background:linear-gradient(180deg,#0b3f8f 0%,#1370c8 45%,#22b2e4 85%,#5be6f3 100%);box-shadow:0 4px 10px rgba(19,112,200,.30),inset 0 0 0 1px rgba(255,255,255,.35)}
 .tab.on::before{content:"";position:absolute;left:5px;right:5px;top:2px;height:46%;border-radius:10px 10px 30px 30px/10px 10px 14px 14px;background:linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,.06));pointer-events:none}
 .pv{display:none;flex-direction:column;gap:10px}
 .pv.on{display:flex}
 .pv canvas{display:block;width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 16px rgba(20,60,110,.14);cursor:pointer}
 .pv .status{margin:6px 0;text-align:center}
-.tip{color:var(--mute);font-size:13px;text-align:center;margin:10px 0 0}
+.tip{color:var(--mute);font-size:14.5px;text-align:center;margin:10px 0 0}
+/* iPad layout: controls on the left, large preview on the right */
+.layout{display:grid;grid-template-columns:minmax(320px,380px) minmax(0,1fr);gap:26px;align-items:start}
+.side{position:sticky;top:max(20px,env(safe-area-inset-top,0px))}
+.main{min-width:0}
+.empty{display:block;text-align:center;padding:64px 28px;border:2px dashed #c9d5e4;border-radius:22px;color:var(--mute);background:rgba(255,255,255,.55)}
+.empty strong{display:block;color:var(--deep);font-size:20px;margin-bottom:6px}
+.pv{max-width:980px;margin:0 auto}
+.btn.half{width:auto}
+#out .actions{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}
+#out .actions .btn{margin-top:10px}
+@media (max-width:900px){.layout{grid-template-columns:1fr}.side{position:static}body{padding:26px 20px 48px}}
 </style>
 </head>
 <body>
@@ -68,6 +79,8 @@ pre{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,monospace;color:var(--
   </div>
 </header>
 
+<div class="layout">
+<div class="side">
 <div class="card">
   <h2><span class="step">1</span>FlightGroup PDF</h2>
   <p class="hint">Pick today’s PDF from Files or Downloads.</p>
@@ -86,6 +99,11 @@ pre{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,monospace;color:var(--
 
 <button class="btn main" id="go" disabled>Loading Python…</button>
 <p class="status" id="msg"></p>
+<pre id="diag" style="display:none"></pre>
+</div>
+
+<div class="main">
+<div class="empty" id="empty"><strong>Your preview appears here</strong>Choose the FlightGroup PDF, then tap Process PDF. The yoke sheet and briefing show here before you save them.</div>
 
 <div class="card" id="out">
   <h2>Results</h2>
@@ -96,9 +114,13 @@ pre{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,monospace;color:var(--
   <div class="pv on" id="pvY"></div>
   <div class="pv" id="pvB"></div>
   <p class="tip">Tap a page to open or share the PDF.</p>
-  <button class="btn" id="yoke">Share or save FlightYoke.pdf</button>
-  <button class="btn" id="brief">Share or save Briefing.pdf</button>
+  <div class="actions">
+    <button class="btn" id="yoke">Share or save FlightYoke.pdf</button>
+    <button class="btn" id="brief">Share or save Briefing.pdf</button>
+  </div>
   <pre id="log"></pre>
+</div>
+</div>
 </div>
 
 <script>
@@ -149,27 +171,46 @@ function refresh() { $('go').disabled = !(py && fgFile); $('go').textContent = p
 })();
 
 $('go').onclick = async () => {
-  $('go').disabled = true; $('out').style.display = 'none';
+  $('go').disabled = true; $('out').style.display = 'none'; $('empty').style.display = 'block';
   $('msg').textContent = 'Processing…'; $('msg').className = 'status';
   try {
     for (const f of py.FS.readdir('/work')) if (f.endsWith('.pdf')) py.FS.unlink('/work/' + f);
     py.FS.writeFile('/work/FlightGroup.pdf', new Uint8Array(await fgFile.arrayBuffer()));
     if (ngBytes) py.FS.writeFile('/work/NG differences.pdf', ngBytes);
-    const log = await py.runPythonAsync(`
-import os, sys, io, runpy, contextlib
+    const raw = await py.runPythonAsync(`
+import os, sys, io, re, runpy, contextlib, pypdf
 os.chdir('/work')
 sys.argv = ['magicscript.py', 'FlightGroup.pdf']
 buf = io.StringIO()
 with contextlib.redirect_stdout(buf):
     runpy.run_path('magicscript.py', run_name='__main__')
-buf.getvalue()
+pages = [p.extract_text() or '' for p in pypdf.PdfReader('FlightGroup.pdf').pages]
+text = chr(10).join(pages)
+diag = 'pypdf ' + pypdf.__version__ + ' | pages ' + str(len(pages)) + ' | characters ' + str(len(text)) + chr(10)
+m = re.search(r'Log\\s*Nr', text)
+if m:
+    diag += 'Sample: ' + repr(text[m.start():m.start()+170])
+else:
+    diag += 'No Log Nr found. Text starts: ' + repr(text[:170])
+buf.getvalue() + chr(10) + '@@DIAG@@' + chr(10) + diag
 `);
+    const [log, diag] = String(raw).split('@@DIAG@@');
+    const found = parseInt((log.match(/Flights found:\s*(\d+)/) || [0, 0])[1], 10);
+    if (!found) {
+      $('diag').textContent = 'Diagnostics (send me this if it keeps happening):\n' + (diag || '').trim();
+      $('diag').style.display = 'block';
+      $('msg').textContent = 'No flights were found in this PDF. Check that step 1 is the daily FlightGroup PDF and not the NG differences PDF.';
+      $('msg').className = 'status err';
+      $('go').disabled = false;
+      return;
+    }
+    $('diag').style.display = 'none';
     results = {
       yoke: new File([py.FS.readFile('/work/FlightYoke.pdf')], 'FlightYoke.pdf', {type:'application/pdf'}),
       brief: new File([py.FS.readFile('/work/Briefing.pdf')], 'Briefing.pdf', {type:'application/pdf'})
     };
     $('log').textContent = log.trim() + (ngBytes ? '' : '\n\nNo NG differences PDF chosen: underload and aircraft differences will be blank.');
-    $('out').style.display = 'block';
+    $('out').style.display = 'block'; $('empty').style.display = 'none';
     startPreview();
     $('msg').textContent = 'Done.'; $('msg').className = 'status ok';
   } catch (err) {
