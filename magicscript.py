@@ -481,7 +481,7 @@ def extract_flight(text, flight_info):
     # --------------------------------------------------------
 
     match = re.search(
-        r"\bC/(?P<captain>[^)\r\n]+)\)",
+        r"\bC/(?P<captain>[^\r\n]+)\)",
         text,
         re.IGNORECASE
     )
@@ -887,7 +887,7 @@ def flight_panel(c, x, y, w, h, d):
         ("ZFW", d.get("zfw", "")),
         ("T/O", d.get("towt", "")),
         ("LAND", d.get("lndwt", "")),
-        ("UDL", (str(d.get("underload", "")) + " " + str(d.get("underload_limit", ""))).strip()),
+        ("UDL", (_fmt_weight(d.get("underload")) + " " + str(d.get("underload_limit") or "")).strip()),
     ]
     weight_w = w / 4
     for i, (label, value) in enumerate(weight_values):
@@ -1011,11 +1011,11 @@ def flight_panel(c, x, y, w, h, d):
         c,
         d.get("captain", ""),
         right_x + 8,
-        name_bottom + 10,
+        name_bottom + 19,
         right_w - 16,
-        16,
-        5.0,
-        4.0,
+        12,
+        6.0,
+        3.5,
         "Helvetica-Bold"
     )
 
