@@ -1461,16 +1461,24 @@ def apply_underload(data, diff_rows=None):
 # NOTAMS — AIRPORT GROUPED, ONE LOGICAL NOTAM PER LINE
 # ============================================================
 
-NOTAM_IGNORE_TEXT = re.compile(
-    r"grass\s+cutting|"
-    r"uas\s+ops|"
-    r"unmanned\s+(?:aerial\s+)?(?:vehicle|aircraft)|"
-    r"unmanned\s+aircraft\s+systems|"
-    r"\buav\b.*\bops\b|"
-    r"\bdrone\b|"
-    r"training\s+(?:flight|ops|operation|exercise)|"
-    r"flight\s+training|"
+# NOTAMs whose text matches any of these patterns are removed from the
+# briefing.  To remove another kind of NOTAM, add one line to this list
+# (regular expression, not case sensitive).  \b means "whole word".
+NOTAM_REMOVE_PATTERNS = [
+    r"grass\s+cutting",
+    r"uas\s+ops",
+    r"unmanned\s+(?:aerial\s+)?(?:vehicle|aircraft)",
+    r"unmanned\s+aircraft\s+systems",
+    r"\buav\b.*\bops\b",
+    r"\bdrone\b",
+    r"training\s+(?:flight|ops|operation|exercise)",
+    r"flight\s+training",
     r"\bTRG\b",
+    r"\bRPAS\b",
+]
+
+NOTAM_IGNORE_TEXT = re.compile(
+    "|".join(NOTAM_REMOVE_PATTERNS),
     re.IGNORECASE
 )
 
