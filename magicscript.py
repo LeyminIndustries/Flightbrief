@@ -2108,13 +2108,20 @@ def create_briefing(output, source_pdf):
         c.setFont("Helvetica-Bold" if bold else "Helvetica", size)
         c.drawString(x, yy, str(value))
 
+    # Manual write-in lines: all start at the same x, are one third of the
+    # page width, and have generous spacing for writing with a pen.
+    manual_labels = ("Parking Bay", "Tankering", "Snags", "Autoland")
+    manual_line_x = left + max(
+        stringWidth(t, "Helvetica-Bold", 8) for t in manual_labels
+    ) + 3 * mm
+    manual_line_w = (page_w - left - right) / 3.0
+    manual_spacing = 26
+
     def manual_line(label):
         nonlocal y
         manual_text(left, y, label, bold=True, size=8)
-        label_w = stringWidth(label, "Helvetica-Bold", 8)
-        line_x = left + label_w + 3 * mm
-        c.line(line_x, y - 1.5, page_w - right, y - 1.5)
-        y -= 10
+        c.line(manual_line_x, y - 1.5, manual_line_x + manual_line_w, y - 1.5)
+        y -= manual_spacing
 
     manual_text(left, y, "RTOW", bold=True, size=10)
     y -= 4
