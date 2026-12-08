@@ -96,7 +96,8 @@ function refresh() { $('go').disabled = !(py && fgFile); $('go').textContent = p
     $('msg').textContent = 'Loading Python. The first launch takes a minute; later launches are quicker.';
     py = await loadPyodide();
     await py.loadPackage('micropip');
-    await py.runPythonAsync("import micropip\nawait micropip.install(['pypdf','reportlab'])");
+    await py.loadPackage('pillow');
+    await py.runPythonAsync("import micropip\nawait micropip.install(['pypdf','reportlab==4.2.5'])");
     const src = await (await fetch('magicscript.py', {cache:'no-cache'})).text();
     py.FS.mkdirTree('/work');
     py.FS.writeFile('/work/magicscript.py', src);
