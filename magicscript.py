@@ -1143,9 +1143,9 @@ def build_dynamic_aircraft_map(pdf_path):
     for page in reader.pages:
         text = page.extract_text() or ""
         for line in text.splitlines():
-            if not re.match(r"^\s*DESCRIPTION\s+", line, re.IGNORECASE):
+            if not re.search(r"\bDESCRIPTION\s+", line, re.IGNORECASE):
                 continue
-            m = re.match(r"^\s*DESCRIPTION\s+(.+?)\s*$", line, re.IGNORECASE)
+            m = re.search(r"\bDESCRIPTION\s+(.+?)\s*$", line, re.IGNORECASE)
             if not m:
                 continue
             groups = m.group(1).strip().split()
@@ -1157,10 +1157,16 @@ def build_dynamic_aircraft_map(pdf_path):
 
 # Values used in the CrewBriefing NG configuration tables.
 # Longest alternatives come first so e.g. YES (1 Pos) is not split into YES.
+# A value must be a whole token.  Without the boundaries below, letters inside
+# ordinary words were read as values: the "d" at the end of "installed" (from
+# the wrapped "Cargo Compartment Fire Extinguisher bottles installed" label)
+# matched the "D" alternative and shifted every value one column to the right.
 DIFF_VALUE_RE = re.compile(
     r"""
+    (?<![A-Za-z0-9])
+    (?:
     YES\s*\(\d+\s*Pos\)|
-    YES\s+Plus\s+\d+|
+    Plus\s+\d+|
     YES|NO|
     (?:158|50|\d+)ft\s+AGL|
     \d+\s*mins|
@@ -1173,8 +1179,10 @@ DIFF_VALUE_RE = re.compile(
     COMBINED|SEPARATE|ON/OVHT|OFF/OVHT|
     EASA|FAA|Prohibited|Allowed|D|C|
     Quarts|Liters|%|TWO|ONE|Totalizer|DIAL|ND|TRK|HDG|VREF|
-    Decide|\d+\s+Above|
+    Decide|\d+\s+Above|APR\s+DH|
     \d+
+    )
+    (?![A-Za-z0-9])
     """,
     re.IGNORECASE | re.VERBOSE
 )
@@ -1251,93 +1259,115 @@ DIFF_LABELS = [
 DIFF_LABELS_SORTED = sorted(set(DIFF_LABELS), key=len, reverse=True)
 
 
-def _parse_diff_values(text, expected):
-    values = []
-    pos = 0
-    while pos < len(text) and len(values) < expected:
-        match = DIFF_VALUE_RE.search(text, pos)
-        if not match:
-            break
-        values.append(re.sub(r"\s+", " ", match.group(0)).strip())
-        pos = match.end()
-    return values
-
-
-def _header_groups_from_line(line):
-    m = re.match(r"\s*DESCRIPTION\s+(.+?)\s*$", line, re.IGNORECASE)
+def _diff_header_groups(line):
+    """Return [(group, start, centre)] for a 'DESCRIPTION  FGC  FGD/FGE ...'
+    header line of the layout-preserved page text, or []."""
+    m = re.search(r"\bDESCRIPTION\b", line)
     if not m:
         return []
-    rest = m.group(1).strip()
-    # The group names contain no spaces except separators; slash groups stay intact.
-    return rest.split()
+    groups = []
+    for t in re.finditer(r"\S+", line[m.end():]):
+        start = m.end() + t.start()
+        end = m.end() + t.end()
+        groups.append((t.group(0), start, (start + end) / 2.0))
+    return groups
+
+
+def _diff_row_label(line, first_group_start):
+    for label in DIFF_LABELS_SORTED:
+        m = re.search(
+            r"(?<![A-Za-z0-9])" + re.escape(label) + r"(?![A-Za-z0-9])",
+            line,
+            re.IGNORECASE
+        )
+        # The label must sit in the DESCRIPTION column, left of the values.
+        if m and m.end() <= first_group_start + 2:
+            return label
+    return None
+
+
+def _diff_values_by_column(line, groups):
+    """Assign every value on the line to the aircraft column it is printed
+    under.  A blank cell therefore stays blank instead of shifting every
+    following value one column to the left."""
+    found = {}
+    region_start = max(0, groups[0][1] - 8)
+    for m in DIFF_VALUE_RE.finditer(line, region_start):
+        centre = (m.start() + m.end()) / 2.0
+        name = min(groups, key=lambda g: abs(g[2] - centre))[0]
+        if name not in found:
+            found[name] = re.sub(r"\s+", " ", m.group(0)).strip()
+    return found
+
+
+def _diff_split_cell(line, next_line, groups):
+    """A few cells hold one value per aircraft letter, e.g. the MTOW of group
+    FGX/Y/Z is printed "Y: 71894  X/Z: 79015" (the second number wraps onto
+    the next line).  Return {group: {letter: value}} for such a cell."""
+    region_start = max(0, groups[0][1] - 8)
+    first = re.search(
+        r"(?<![A-Za-z0-9])[A-Z](?:/[A-Z])*:", line[region_start:]
+    )
+    if not first:
+        return {}
+
+    seg_start = region_start + first.start()
+    seg = line[seg_start:]
+    if next_line is not None:
+        seg += " " + next_line.strip()
+
+    pairs = re.findall(r"([A-Z](?:/[A-Z])*):\s*(\d+)", seg)
+    if not pairs:
+        return {}
+
+    centre = (seg_start + len(line.rstrip())) / 2.0
+    name = min(groups, key=lambda g: abs(g[2] - centre))[0]
+
+    cell = {}
+    for letters, number in pairs:
+        for letter in letters.split("/"):
+            cell[letter] = number
+    return {name: cell}
 
 
 def _extract_diff_table(page_text):
     lines = page_text.splitlines()
+
     groups = []
-    for line in lines:
-        if re.match(r"\s*DESCRIPTION\s+", line, re.IGNORECASE):
-            groups = _header_groups_from_line(line)
-            if groups:
-                break
+    header_index = None
+    for i, line in enumerate(lines):
+        groups = _diff_header_groups(line)
+        if groups:
+            header_index = i
+            break
 
     if not groups:
         return {}
 
+    first_start = groups[0][1]
     rows = {}
-    i = 0
 
-    while i < len(lines):
-        raw = lines[i].strip()
-        if not raw:
-            i += 1
+    for i in range(header_index + 1, len(lines)):
+        line = lines[i]
+        label = _diff_row_label(line, first_start)
+        if label is None:
             continue
 
-        found = None
-        remainder = None
+        values = _diff_values_by_column(line, groups)
 
-        for label in DIFF_LABELS_SORTED:
-            if raw.lower().startswith(label.lower()):
-                found = label
-                remainder = raw[len(label):].strip()
-                break
+        # If a wrapped description pushed the values onto the next line.
+        if not values and i + 1 < len(lines):
+            nxt = lines[i + 1]
+            if _diff_row_label(nxt, first_start) is None:
+                values = _diff_values_by_column(nxt, groups)
 
-            # Some table rows have the FCOM chapter number in front of the description.
-            m = re.search(r"\b" + re.escape(label) + r"\b", raw, re.IGNORECASE)
-            if m and m.start() <= 35:
-                found = label
-                remainder = raw[m.end():].strip()
-                break
+        nxt = lines[i + 1] if i + 1 < len(lines) else None
+        if nxt is not None and _diff_row_label(nxt, first_start) is not None:
+            nxt = None
+        values.update(_diff_split_cell(line, nxt, groups))
 
-        if found is None:
-            i += 1
-            continue
-
-        combined = remainder or ""
-        j = i
-
-        # Some descriptions wrap onto the next PDF text line
-        # before their aircraft values (EGT and Cargo Fire Extinguisher).
-        while len(_parse_diff_values(combined, len(groups))) < len(groups):
-            if j + 1 >= len(lines):
-                break
-            nxt = lines[j + 1].strip()
-            if any(
-                nxt.lower().startswith(label.lower())
-                for label in DIFF_LABELS_SORTED
-            ):
-                break
-            if re.match(r"^(?:Automatic Flight|FCOM Chapter|L Limitations|\d+\s+)",
-                        nxt, re.IGNORECASE):
-                break
-            combined = (combined + " " + nxt).strip()
-            j += 1
-
-        values = _parse_diff_values(combined, len(groups))
-        if len(values) == len(groups):
-            rows[found] = dict(zip(groups, values))
-
-        i = j + 1
+        if values:
+            rows.setdefault(label, {}).update(values)
 
     return rows
 
@@ -1346,7 +1376,9 @@ def parse_ng_differences(pdf_path):
     reader = PdfReader(str(pdf_path))
     tables = {}
     for page in reader.pages:
-        text = page.extract_text() or ""
+        # Layout mode keeps the column positions, which is what lets each
+        # value be matched to the right aircraft group.
+        text = page.extract_text(extraction_mode="layout") or ""
         table = _extract_diff_table(text)
         for description, values_by_group in table.items():
             if description not in tables:
@@ -1373,9 +1405,15 @@ def aircraft_difference_data(registration, pdf_path, ng_tables=None, aircraft_ma
         ng_tables = parse_ng_differences(pdf_path)
 
     rows = {}
+    letter = suffix[-1:]
     for description, values_by_group in ng_tables.items():
         if group in values_by_group:
-            rows[description] = values_by_group[group]
+            value = values_by_group[group]
+            if isinstance(value, dict):
+                # e.g. group FGX/Y/Z: "Y: 71894  X/Z: 79015"
+                value = value.get(letter)
+            if value is not None:
+                rows[description] = value
 
     return {"group": group, "rows": rows}
 
