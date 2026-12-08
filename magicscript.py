@@ -893,14 +893,14 @@ def flight_panel(c, x, y, w, h, d):
              35, 9, 6, 5, "Helvetica-Bold")
     fit_text(c, d.get("pax", ""), px + padding, pax_y + 6,
              35, 14, 8, 5, "Helvetica-Bold")
-    c.rect(px + 46, pax_y + 5, 22, 22)
+    line(c, px + 40, pax_y + 7, px + pax_w - 8, pax_y + 7)
 
     tx = x + pax_w
-    fit_text(c, "TOTAL FUEL", tx + 8, pax_y + pax_h - 12,
+    fit_text(c, "REQ FUEL", tx + 8, pax_y + pax_h - 12,
              65, 9, 6, 5, "Helvetica-Bold")
     fit_text(c, d.get("min_fuel", ""), tx + 8, pax_y + 6,
              58, 14, 8, 5, "Helvetica-Bold")
-    c.rect(tx + 86, pax_y + 5, 22, 22)
+    line(c, tx + 66, pax_y + 7, tx + total_w - 8, pax_y + 7)
 
     ex = x + pax_w + total_w
     cell_text(c, ex, pax_y, endurance_w, pax_h,
