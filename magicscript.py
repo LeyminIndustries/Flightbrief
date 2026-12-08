@@ -790,15 +790,22 @@ def flight_panel(c, x, y, w, h, d):
     fit_text(c, format_registration(d.get("registration")), x + 9,
              header_y + 7, 75, 9, 7.5, 5, "Helvetica-Bold")
     fit_text(c, f'{d.get("departure","")} – {d.get("destination","")}',
-             x + 82, header_y + 12, w - 145, 15, 9, 6, "Helvetica-Bold")
-    fit_text(c, "FLIGHT TIME", x + w - 115, header_y + 18,
+             x + 64, header_y + 12, 68, 15, 9, 6, "Helvetica-Bold")
+
+    # Flight time.
+    fit_text(c, "TIME", x + 138, header_y + 18,
              30, 9, 6, 5, "Helvetica-Bold")
-    fit_text(c, d.get("flight_time", ""), x + w - 115, header_y + 7,
+    fit_text(c, d.get("flight_time", ""), x + 138, header_y + 7,
              30, 10, 8, 5, "Helvetica-Bold")
-    fit_text(c, f'STD {d.get("etd","")}', x + w - 85, header_y + 18,
-             75, 9, 7, 5, "Helvetica-Bold", align="right")
-    fit_text(c, f'STA {d.get("scheduled_arrival", "")}', x + w - 85,
-             header_y + 7, 75, 9, 7, 5, "Helvetica-Bold", align="right")
+
+    # Scheduled times, with a short write-in line beside each for the
+    # actual time (filled in by hand).
+    fit_text(c, f'STD {d.get("etd","")}', x + 172, header_y + 18,
+             46, 9, 7, 5, "Helvetica-Bold")
+    fit_text(c, f'STA {d.get("scheduled_arrival", "")}', x + 172,
+             header_y + 7, 46, 9, 7, 5, "Helvetica-Bold")
+    line(c, x + 222, header_y + 16.5, x + w - 8, header_y + 16.5)
+    line(c, x + 222, header_y + 5.5, x + w - 8, header_y + 5.5)
     line(c, x, header_y, x + w, header_y)
 
     # --------------------------------------------------------
