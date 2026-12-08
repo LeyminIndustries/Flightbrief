@@ -935,7 +935,6 @@ def flight_panel(c, x, y, w, h, d):
     right_w = w * 0.25
     left_w = w - right_w
     right_x = x + left_w
-    line(c, right_x, bottom_y, right_x, bottom_top)
 
     # --------------------------------------------------------
     # LEFT SIDE: CONT / TAXI / EXTRA / NOTES
@@ -945,8 +944,8 @@ def flight_panel(c, x, y, w, h, d):
     info_top = bottom_top
     info_bottom = info_top - info_h
 
-    notes_w = left_w * 0.43
-    small_w = (left_w - notes_w) / 3
+    small_w = left_w * 0.19
+    notes_w = w - 3 * small_w   # captain box takes the rest of the row
     cont_x = x
     taxi_x = cont_x + small_w
     extra_x = taxi_x + small_w
@@ -956,12 +955,14 @@ def flight_panel(c, x, y, w, h, d):
         (cont_x, "CONT", small_w),
         (taxi_x, "TAXI", small_w),
         (extra_x, "EXTRA", small_w),
-        (notes_x, "NOTES", notes_w),
+        (notes_x, "CPT", notes_w),
     ):
         c.rect(xx, info_bottom, width, info_h)
         fit_text(c, label, xx + 6, info_top - 12,
                  width - 12, 10, 5.5, 4.5, "Helvetica-Bold")
 
+    fit_text(c, d.get("captain", ""), notes_x + 6, info_top - 24,
+             notes_w - 12, 9, 7, 3.5, "Helvetica-Bold")
     fit_text(c, d.get("cont_fuel", ""), cont_x + 6, info_top - 27,
              small_w - 12, 12, 7, 4.5, "Helvetica-Bold")
     fit_text(c, d.get("taxi", ""), taxi_x + 6, info_top - 27,
@@ -1002,49 +1003,10 @@ def flight_panel(c, x, y, w, h, d):
     specials_h = 43
     pbay_h = bottom_h - name_h - d_h - a_h - ctot_h - blank_h - specials_h
 
-    top = bottom_top
+    top = info_bottom
 
-    # CPT / CAPTAIN BOX — this is the text area immediately ABOVE D = and A =.
-    # The box itself is normal black. Do NOT print the word "NAME".
-    name_bottom = top - name_h
-
-    c.saveState()
-    c.setStrokeColorRGB(0, 0, 0)
-    c.setLineWidth(1)
-    c.rect(
-        right_x + 5,
-        name_bottom + 4,
-        right_w - 10,
-        name_h - 8
-    )
-    c.restoreState()
-
-    # Text INSIDE the CPT box.
-    fit_text(
-        c,
-        "CPT",
-        right_x + 8,
-        top - 12,
-        right_w - 16,
-        9,
-        5.5,
-        4.5,
-        "Helvetica-Bold"
-    )
-
-    # Captain name is populated from the parser.
-    # No "NAME" label is printed.
-    fit_text(
-        c,
-        d.get("captain", ""),
-        right_x + 8,
-        name_bottom + 19,
-        right_w - 16,
-        12,
-        6.0,
-        3.5,
-        "Helvetica-Bold"
-    )
+    name_bottom = top
+    line(c, right_x, bottom_y, right_x, top)
 
     # D =
     d_top = name_bottom
