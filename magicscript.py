@@ -762,6 +762,14 @@ def line(c, x1, y1, x2, y2):
 # FLIGHT PANEL
 # ============================================================
 
+def format_registration(reg):
+    """ZSFGF -> ZS-FGF (South African registrations are written ZS-xxx)."""
+    reg = str(reg or "").strip().upper()
+    if len(reg) == 5 and reg.startswith("ZS") and "-" not in reg:
+        return reg[:2] + "-" + reg[2:]
+    return reg
+
+
 def flight_panel(c, x, y, w, h, d):
     # OUTER FLIGHT BLOCK — keep the established 4-flight A4 geometry.
     c.rect(x, y, w, h)
@@ -775,8 +783,12 @@ def flight_panel(c, x, y, w, h, d):
     header_h = 31
     header_y = y + h - header_h
 
-    fit_text(c, d.get("flight", ""), x + 9, header_y + 12,
-             75, 15, 10, 7, "Helvetica-Bold")
+    # Flight number on the upper line and the aircraft registration under it,
+    # on the same two lines as STD / STA on the right.
+    fit_text(c, d.get("flight", ""), x + 9, header_y + 18,
+             75, 12, 10, 7, "Helvetica-Bold")
+    fit_text(c, format_registration(d.get("registration")), x + 9,
+             header_y + 7, 75, 9, 7.5, 5, "Helvetica-Bold")
     fit_text(c, f'{d.get("departure","")} – {d.get("destination","")}',
              x + 82, header_y + 12, w - 145, 15, 9, 6, "Helvetica-Bold")
     fit_text(c, "FLIGHT TIME", x + w - 115, header_y + 18,
