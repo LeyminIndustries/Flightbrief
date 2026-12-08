@@ -1982,15 +1982,15 @@ def _brief_notam(n):
     return " | ".join(p for p in (number, date_part, first) if p)
 
 
+UNDERLOAD_TABLE_MARKER = "@@UNDERLOAD_TABLE@@"
+
+
 def briefing_logical_lines(output):
     lines = ["FLIGHT BRIEFING", "", "UNDERLOAD", ""]
     flights = output.get("flights", [])[:4]
 
     if flights:
-        lines.append("    ".join(d.get("flight", "") for d in flights))
-        lines.append("ZFW  " + _underload_row(flights, "max_zfw", "zfw", "zfw_underload"))
-        lines.append("TOW  " + _underload_row(flights, "max_tow", "towt", "tow_underload"))
-        lines.append("LDW  " + _underload_row(flights, "max_ldw", "lndwt", "ldw_underload"))
+        lines.append(UNDERLOAD_TABLE_MARKER)
         lines.append("")
 
     blocks = _difference_blocks(output)
@@ -2158,7 +2158,78 @@ def create_briefing(output, source_pdf):
     manual_line("Autoland")
     y -= 4
 
+    def draw_underload_table():
+        """Underload as a table: flight numbers centred over their own
+        column, with vertical lines separating the columns."""
+        nonlocal y
+        flights = output.get("flights", [])[:4]
+        if not flights:
+            return
+
+        rows = (
+            ("ZFW", "max_zfw", "zfw", "zfw_underload"),
+            ("TOW", "max_tow", "towt", "tow_underload"),
+            ("LDW", "max_ldw", "lndwt", "ldw_underload"),
+        )
+        row_h = 17
+        label_w = 34
+        table_w = page_w - left - right
+        col_w = (table_w - label_w) / 4.0
+        ncols = len(flights)
+        x_cols = left + label_w
+        x_end = x_cols + col_w * ncols
+        total_h = row_h * (len(rows) + 1)
+
+        if y - total_h < bottom:
+            c.showPage()
+            y = top
+
+        table_top = y + 4
+        table_bottom = table_top - total_h
+
+        c.setLineWidth(0.6)
+        for i in range(ncols + 1):
+            xl = x_cols + col_w * i
+            c.line(xl, table_top, xl, table_bottom)
+        c.line(left, table_top - row_h, x_end, table_top - row_h)
+        c.line(left, table_bottom, x_end, table_bottom)
+
+        for i, d in enumerate(flights):
+            cx = x_cols + col_w * (i + 0.5)
+            c.setFont("Helvetica-Bold", 9.5)
+            c.drawCentredString(cx, table_top - row_h + 5, d.get("flight", ""))
+
+        for r, (label, max_key, actual_key, under_key) in enumerate(rows):
+            base = table_top - row_h * (r + 2) + 5
+            c.setFont("Helvetica-Bold", 8.5)
+            c.drawString(left + 2, base, label)
+            for i, d in enumerate(flights):
+                cx = x_cols + col_w * (i + 0.5)
+                maximum = _fmt_weight(d.get(max_key))
+                actual = _fmt_weight(d.get(actual_key))
+                under = _fmt_weight(d.get(under_key))
+                if maximum and actual and under:
+                    part1 = f"{maximum} - {actual} = "
+                    part2 = f"{under} KG"
+                    w1 = stringWidth(part1, "Helvetica", 8)
+                    w2 = stringWidth(part2, "Helvetica-Bold", 8)
+                    sx = cx - (w1 + w2) / 2.0
+                    c.setFont("Helvetica", 8)
+                    c.drawString(sx, base, part1)
+                    c.setFont("Helvetica-Bold", 8)
+                    c.drawString(sx + w1, base, part2)
+                else:
+                    c.setFont("Helvetica", 8)
+                    c.drawCentredString(cx, base, "--")
+
+        c.setLineWidth(1)
+        y = table_bottom - 16
+
     for line_text in briefing_logical_lines(output):
+        if line_text == UNDERLOAD_TABLE_MARKER:
+            draw_underload_table()
+            continue
+
         if line_text == "":
             y -= leading * 0.45
             continue
