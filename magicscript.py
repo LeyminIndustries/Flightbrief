@@ -481,7 +481,7 @@ def extract_flight(text, flight_info):
     # --------------------------------------------------------
 
     match = re.search(
-        r"\bC/(?P<captain>[^\r\n]+)\)",
+        r"\bC/(?P<captain>[^)\r\n]+)\)",
         text,
         re.IGNORECASE
     )
@@ -762,20 +762,8 @@ def line(c, x1, y1, x2, y2):
 # FLIGHT PANEL
 # ============================================================
 
-def format_registration(reg):
-    """ZSFGF -> ZS-FGF (South African registrations are written ZS-xxx)."""
-    reg = str(reg or "").strip().upper()
-    if len(reg) == 5 and reg.startswith("ZS") and "-" not in reg:
-        return reg[:2] + "-" + reg[2:]
-    return reg
-
-
 def flight_panel(c, x, y, w, h, d):
-    # Leave 1 cm clear at the top of every block so the yoke clip never
-    # covers any printed content.
-    h = h - 28.35
-
-    # OUTER FLIGHT BLOCK.
+    # OUTER FLIGHT BLOCK — keep the established 4-flight A4 geometry.
     c.rect(x, y, w, h)
 
     if not d:
@@ -787,60 +775,43 @@ def flight_panel(c, x, y, w, h, d):
     header_h = 31
     header_y = y + h - header_h
 
-    # Flight number on the upper line and the aircraft registration under it,
-    # on the same two lines as STD / STA on the right.
-    fit_text(c, d.get("flight", ""), x + 9, header_y + 18,
-             75, 12, 10, 7, "Helvetica-Bold")
-    fit_text(c, format_registration(d.get("registration")), x + 9,
-             header_y + 7, 75, 9, 7.5, 5, "Helvetica-Bold")
+    fit_text(c, d.get("flight", ""), x + 9, header_y + 12,
+             75, 15, 10, 7, "Helvetica-Bold")
     fit_text(c, f'{d.get("departure","")} – {d.get("destination","")}',
-             x + 64, header_y + 12, 68, 15, 9, 6, "Helvetica-Bold")
-
-    # Flight time.
-    fit_text(c, "TIME", x + 138, header_y + 18,
+             x + 82, header_y + 12, w - 145, 15, 9, 6, "Helvetica-Bold")
+    fit_text(c, "FLIGHT TIME", x + w - 115, header_y + 18,
              30, 9, 6, 5, "Helvetica-Bold")
-    fit_text(c, d.get("flight_time", ""), x + 138, header_y + 7,
+    fit_text(c, d.get("flight_time", ""), x + w - 115, header_y + 7,
              30, 10, 8, 5, "Helvetica-Bold")
-
-    # Scheduled times, with a short write-in line beside each for the
-    # actual time (filled in by hand).
-    fit_text(c, f'STD {d.get("etd","")}', x + 172, header_y + 18,
-             46, 9, 7, 5, "Helvetica-Bold")
-    fit_text(c, f'STA {d.get("scheduled_arrival", "")}', x + 172,
-             header_y + 7, 46, 9, 7, 5, "Helvetica-Bold")
-    line(c, x + 222, header_y + 16.5, x + w - 8, header_y + 16.5)
-    line(c, x + 222, header_y + 5.5, x + w - 8, header_y + 5.5)
+    fit_text(c, f'STD {d.get("etd","")}', x + w - 85, header_y + 18,
+             75, 9, 7, 5, "Helvetica-Bold", align="right")
+    fit_text(c, f'STA {d.get("scheduled_arrival", "")}', x + w - 85,
+             header_y + 7, 75, 9, 7, 5, "Helvetica-Bold", align="right")
     line(c, x, header_y, x + w, header_y)
 
     # --------------------------------------------------------
     # ROUTING ROW — LOCKED MASTER LAYOUT
     # --------------------------------------------------------
-    route_h = 32
+    route_h = 43
     route_y = header_y - route_h
-    sid_w = w * 0.27
-    star_w = w * 0.27
-    route_w = w - sid_w - star_w
+    sid_w = w * 0.25
+    route_w = w * 0.55
+    star_w = w - sid_w - route_w
 
-    # Three separate boxes, each closed on all four sides.
-    for bx, bw, label, key in (
-        (x, sid_w, "SID", "sid"),
-        (x + sid_w, route_w, "ROUTE", "route"),
-        (x + sid_w + route_w, star_w, "STAR", "star"),
-    ):
-        c.rect(bx, route_y, bw, route_h)
-        fit_text(c, label, bx + 5, route_y + route_h - 9,
-                 bw - 10, 7, 5.5, 4.5, "Helvetica-Bold")
-        value = str(d.get(key, "") or "")
-        if key in ("sid", "star"):
-            # Allow a line break after each dot, never mid-word.
-            value = value.replace(".", ". ").replace(".  ", ". ")
-        fit_text(c, value, bx + 5, route_y + route_h - 16,
-                 bw - 10, 17, 7, 4.5, "Helvetica-Bold")
+    line(c, x + sid_w, route_y, x + sid_w, header_y)
+    line(c, x + sid_w + route_w, route_y,
+         x + sid_w + route_w, header_y)
+
+    cell_text(c, x, route_y, sid_w, route_h, "SID", d.get("sid", ""), 6, 8)
+    cell_text(c, x + sid_w, route_y, route_w, route_h,
+              "ROUTE", d.get("route", ""), 6, 7)
+    cell_text(c, x + sid_w + route_w, route_y, star_w, route_h,
+              "STAR", d.get("star", ""), 6, 7)
 
     # --------------------------------------------------------
     # FUEL / ALTERNATE ROW — LOCKED MASTER LAYOUT
     # --------------------------------------------------------
-    fuel_h = 34
+    fuel_h = 43
     fuel_y = route_y - fuel_h
     # LOCKED MASTER FUEL / FLIGHT DATA ROW:
     # DIST NM | CI | FL | TRIP FUEL | ALT1 | ALT2 | FINAL RES
@@ -859,69 +830,71 @@ def flight_panel(c, x, y, w, h, d):
     # The first three fields are the small navigation/performance fields;
     # the remaining four retain the fuel/alternate fields.
     widths = [
-        w * 0.11,   # DIST NM
-        w * 0.07,   # CI
-        w * 0.12,   # FL
-        w * 0.17,   # TRIP FUEL
+        w * 0.12,   # DIST NM
+        w * 0.08,   # CI
+        w * 0.08,   # FL
+        w * 0.18,   # TRIP FUEL
         w * 0.18,   # ALT1
         w * 0.18,   # ALT2
-        w * 0.17,   # FINAL RES
+        w * 0.18,   # FINAL RES
     ]
 
     cx = x
     for i, ((label, value), cell_w) in enumerate(zip(fuel_values, widths)):
-        c.rect(cx, fuel_y, cell_w, fuel_h)
-        cell_text(c, cx, fuel_y, cell_w, fuel_h, label, value, 5.5, 8, 5)
+        if i > 0:
+            line(c, cx, fuel_y, cx, route_y)
+        cell_text(c, cx, fuel_y, cell_w, fuel_h, label, value, 5.5, 8)
         cx += cell_w
 
     # --------------------------------------------------------
     # PAX / TOTAL FUEL / ENDURANCE — LOCKED MASTER LAYOUT
     # --------------------------------------------------------
-    pax_h = 32
+    pax_h = 42
     pax_y = fuel_y - pax_h
     pax_w = 78
     total_w = 115
     endurance_w = w - pax_w - total_w
 
-    c.rect(x, pax_y, pax_w, pax_h)
-    c.rect(x + pax_w, pax_y, total_w, pax_h)
-    c.rect(x + pax_w + total_w, pax_y, endurance_w, pax_h)
+    line(c, x + pax_w, pax_y, x + pax_w, fuel_y)
+    line(c, x + pax_w + total_w, pax_y,
+         x + pax_w + total_w, fuel_y)
 
     px = x
     padding = 8
-    fit_text(c, "PAX", px + padding, pax_y + pax_h - 12,
+    fit_text(c, "PAX", px + padding, pax_y + pax_h - 13,
              35, 9, 6, 5, "Helvetica-Bold")
-    fit_text(c, d.get("pax", ""), px + padding, pax_y + 6,
+    fit_text(c, d.get("pax", ""), px + padding, pax_y + 8,
              35, 14, 8, 5, "Helvetica-Bold")
-    line(c, px + 40, pax_y + 7, px + pax_w - 8, pax_y + 7)
+    c.rect(px + 44, pax_y + 7, 28, 28)
 
     tx = x + pax_w
-    fit_text(c, "REQ FUEL", tx + 8, pax_y + pax_h - 12,
+    fit_text(c, "TOTAL FUEL", tx + 8, pax_y + pax_h - 13,
              65, 9, 6, 5, "Helvetica-Bold")
-    fit_text(c, d.get("min_fuel", ""), tx + 8, pax_y + 6,
+    fit_text(c, d.get("min_fuel", ""), tx + 8, pax_y + 8,
              58, 14, 8, 5, "Helvetica-Bold")
-    line(c, tx + 66, pax_y + 7, tx + total_w - 8, pax_y + 7)
+    c.rect(tx + 78, pax_y + 7, 28, 28)
 
     ex = x + pax_w + total_w
     cell_text(c, ex, pax_y, endurance_w, pax_h,
-              "ENDURANCE", d.get("min_endurance", ""), 6, 8, 5)
+              "ENDURANCE", d.get("min_endurance", ""), 6, 8)
 
     # --------------------------------------------------------
     # WEIGHTS — LOCKED MASTER LAYOUT
     # --------------------------------------------------------
-    weight_h = 32
+    weight_h = 42
     weight_y = pax_y - weight_h
     weight_values = [
         ("ZFW", d.get("zfw", "")),
         ("T/O", d.get("towt", "")),
         ("LAND", d.get("lndwt", "")),
-        ("UDL", (_fmt_weight(d.get("underload")) + " " + str(d.get("underload_limit") or "")).strip()),
+        ("UDL", (str(d.get("underload", "")) + " " + str(d.get("underload_limit", ""))).strip()),
     ]
     weight_w = w / 4
     for i, (label, value) in enumerate(weight_values):
         cx = x + i * weight_w
-        c.rect(cx, weight_y, weight_w, weight_h)
-        cell_text(c, cx, weight_y, weight_w, weight_h, label, value, 6, 8, 5)
+        if i > 0:
+            line(c, cx, weight_y, cx, pax_y)
+        cell_text(c, cx, weight_y, weight_w, weight_h, label, value, 6, 8)
 
     # --------------------------------------------------------
     # BOTTOM AREA — MATCH THE PHYSICAL YOKE EXAMPLE
@@ -935,17 +908,18 @@ def flight_panel(c, x, y, w, h, d):
     right_w = w * 0.25
     left_w = w - right_w
     right_x = x + left_w
+    line(c, right_x, bottom_y, right_x, bottom_top)
 
     # --------------------------------------------------------
     # LEFT SIDE: CONT / TAXI / EXTRA / NOTES
     # --------------------------------------------------------
     # This row sits immediately below the weights, as on the physical yoke.
-    info_h = 36
+    info_h = 48
     info_top = bottom_top
     info_bottom = info_top - info_h
 
-    small_w = left_w * 0.19
-    notes_w = w - 3 * small_w   # captain box takes the rest of the row
+    notes_w = left_w * 0.43
+    small_w = (left_w - notes_w) / 3
     cont_x = x
     taxi_x = cont_x + small_w
     extra_x = taxi_x + small_w
@@ -955,28 +929,20 @@ def flight_panel(c, x, y, w, h, d):
         (cont_x, "CONT", small_w),
         (taxi_x, "TAXI", small_w),
         (extra_x, "EXTRA", small_w),
-        (notes_x, "", notes_w),
+        (notes_x, "NOTES", notes_w),
     ):
-        c.rect(xx, info_bottom, width, info_h)
-        if label:
-            fit_text(c, label, xx + 6, info_top - 12,
-                     width - 12, 10, 5.5, 4.5, "Helvetica-Bold")
+        fit_text(c, label, xx + 6, info_top - 14,
+                 width - 12, 10, 5.5, 4.5, "Helvetica-Bold")
 
-    # Crew names: CPT on the first line, F/O on the second.
-    for row, (tag, key) in enumerate((("CPT", "captain"),
-                                      ("F/O", "first_officer"))):
-        base = info_top - 14 - row * 13
-        fit_text(c, tag, notes_x + 6, base, 22, 9, 6, 4.5, "Helvetica-Bold")
-        fit_text(c, d.get(key, ""), notes_x + 30, base,
-                 notes_w - 36, 9, 7, 3.5, "Helvetica-Bold")
-    fit_text(c, d.get("cont_fuel", ""), cont_x + 6, info_top - 27,
+    fit_text(c, d.get("cont_fuel", ""), cont_x + 6, info_top - 34,
              small_w - 12, 12, 7, 4.5, "Helvetica-Bold")
-    fit_text(c, d.get("taxi", ""), taxi_x + 6, info_top - 27,
+    fit_text(c, d.get("taxi", ""), taxi_x + 6, info_top - 34,
              small_w - 12, 12, 7, 4.5, "Helvetica-Bold")
-    fit_text(c, d.get("cont_time", ""), extra_x + 6, info_top - 27,
+    fit_text(c, d.get("cont_time", ""), extra_x + 6, info_top - 34,
              small_w - 12, 12, 7, 4.5, "Helvetica-Bold")
 
     # One horizontal divider, leaving the large lower area open for notes.
+    line(c, x + 6, info_bottom, right_x - 6, info_bottom)
 
     # --------------------------------------------------------
     # LEFT SIDE: MANUAL ATIS / DEP / ATIS / FA AREA
@@ -986,22 +952,22 @@ def flight_panel(c, x, y, w, h, d):
     manual_top = info_bottom
     manual_h = manual_top - manual_bottom
 
-    manual_labels = ("ATIS:", "DEP:", "ATIS:", "Crew:")
+    manual_labels = ("ATIS:", "DEP:", "ATIS:", "FA:")
     row_h = manual_h / 4
     for i, label in enumerate(manual_labels):
         yy = manual_top - (i + 1) * row_h
-        fit_text(c, label, x + 7, yy + row_h - 22,
+        fit_text(c, label, x + 7, yy + row_h - 13,
                  35, 10, 6, 4.5, "Helvetica-Bold")
         # Writing line extends across the left manual area.
-        line(c, x + 38, yy + row_h - 25,
-             right_x - 7, yy + row_h - 25)
+        line(c, x + 38, yy + row_h - 16,
+             right_x - 7, yy + row_h - 16)
 
     # --------------------------------------------------------
     # RIGHT SIDE: CPT / NAME / D=A= / CTOT / SPECIALS / PBAY / DGR
     # --------------------------------------------------------
     # Heights are fixed relative to the existing bottom area so the outer
     # flight panel and all upper rows remain unchanged.
-    name_h = 36
+    name_h = 38
     d_h = 21
     a_h = 21
     ctot_h = 25
@@ -1009,49 +975,107 @@ def flight_panel(c, x, y, w, h, d):
     specials_h = 43
     pbay_h = bottom_h - name_h - d_h - a_h - ctot_h - blank_h - specials_h
 
-    top = info_bottom
+    top = bottom_top
 
-    name_bottom = top
-    line(c, right_x, bottom_y, right_x, top)
+    # CPT / CAPTAIN BOX — this is the text area immediately ABOVE D = and A =.
+    # The box itself is normal black. Do NOT print the word "NAME".
+    name_bottom = top - name_h
 
-    # Header: "red box" sits above D = and A =.
-    hdr_h = 13
-    hdr_bottom = top - hdr_h
-    fit_text(c, "Red Box", right_x + 7, hdr_bottom + 4,
-             right_w - 14, 9, 6, 4.5, "Helvetica-Bold", align="center")
+    c.saveState()
+    c.setStrokeColorRGB(0, 0, 0)
+    c.setLineWidth(1)
+    c.rect(
+        right_x + 5,
+        name_bottom + 4,
+        right_w - 10,
+        name_h - 8
+    )
+    c.restoreState()
+
+    # Text INSIDE the CPT box.
+    fit_text(
+        c,
+        "CPT",
+        right_x + 8,
+        top - 12,
+        right_w - 16,
+        9,
+        5.5,
+        4.5,
+        "Helvetica-Bold"
+    )
+
+    # Captain name is populated from the parser.
+    # No "NAME" label is printed.
+    fit_text(
+        c,
+        d.get("captain", ""),
+        right_x + 8,
+        name_bottom + 10,
+        right_w - 16,
+        16,
+        5.0,
+        4.0,
+        "Helvetica-Bold"
+    )
 
     # D =
-    d_bottom = hdr_bottom - d_h
+    d_top = name_bottom
+    d_bottom = d_top - d_h
+    line(c, right_x, d_bottom, x + w, d_bottom)
     fit_text(c, "D =", right_x + 6, d_bottom + 6,
              25, 9, 6, 4.5, "Helvetica-Bold")
     line(c, right_x + 28, d_bottom + 6, x + w - 7, d_bottom + 6)
 
     # A =
-    a_bottom = d_bottom - a_h
+    a_top = d_bottom
+    a_bottom = a_top - a_h
+
+    # Literal text from the physical yoke marking:
+    # "red box" is text only and sits immediately ABOVE A =.
+    fit_text(
+        c,
+        "red box",
+        right_x + 42,
+        a_top - 11,
+        right_w - 48,
+        9,
+        5.5,
+        4.0,
+        "Helvetica-Bold"
+    )
+
     line(c, right_x, a_bottom, x + w, a_bottom)
     fit_text(c, "A =", right_x + 6, a_bottom + 6,
              25, 9, 6, 4.5, "Helvetica-Bold")
     line(c, right_x + 28, a_bottom + 6, x + w - 7, a_bottom + 6)
 
     # CTOT
-    ctot_bottom = a_bottom - ctot_h
+    ctot_top = a_bottom
+    ctot_bottom = ctot_top - ctot_h
     line(c, right_x, ctot_bottom, x + w, ctot_bottom)
     fit_text(c, "CTOT:", right_x + 6, ctot_bottom + 8,
              right_w - 12, 10, 6, 4.5, "Helvetica-Bold")
     line(c, right_x + 32, ctot_bottom + 7, x + w - 7, ctot_bottom + 7)
 
-    # SPECIALS takes the remaining height above PBAY / DGR.
-    specials_bottom = bottom_y + 38
+    # Blank manual writing area before SPECIALS.
+    blank_top = ctot_bottom
+    blank_bottom = blank_top - blank_h
+    line(c, right_x, blank_bottom, x + w, blank_bottom)
+
+    # SPECIALS
+    specials_top = blank_bottom
+    specials_bottom = specials_top - specials_h
     line(c, right_x, specials_bottom, x + w, specials_bottom)
-    fit_text(c, "SPECIALS", right_x + 7, ctot_bottom - 14,
+    fit_text(c, "SPECIALS", right_x + 7, specials_bottom + specials_h - 14,
              right_w - 14, 10, 6, 4.5, "Helvetica-Bold")
 
     # PBAY / DGR bottom boxes.
     line(c, right_x + right_w / 2, bottom_y,
          right_x + right_w / 2, specials_bottom)
-    fit_text(c, "PBAY", right_x + 5, specials_bottom - 13,
+    fit_text(c, "PBAY", right_x + 5, bottom_y + 7,
              right_w / 2 - 10, 9, 5.5, 4.5, "Helvetica-Bold")
-    fit_text(c, "DGR", right_x + right_w / 2 + 5, specials_bottom - 13,
+    fit_text(c, "DGR", right_x + right_w / 2 + 5, bottom_y + 7,
              right_w / 2 - 10, 9, 5.5, 4.5, "Helvetica-Bold")
 
 def create_yoke(output):
@@ -1119,9 +1143,9 @@ def build_dynamic_aircraft_map(pdf_path):
     for page in reader.pages:
         text = page.extract_text() or ""
         for line in text.splitlines():
-            if not re.search(r"\bDESCRIPTION\s+", line, re.IGNORECASE):
+            if not re.match(r"^\s*DESCRIPTION\s+", line, re.IGNORECASE):
                 continue
-            m = re.search(r"\bDESCRIPTION\s+(.+?)\s*$", line, re.IGNORECASE)
+            m = re.match(r"^\s*DESCRIPTION\s+(.+?)\s*$", line, re.IGNORECASE)
             if not m:
                 continue
             groups = m.group(1).strip().split()
@@ -1133,16 +1157,10 @@ def build_dynamic_aircraft_map(pdf_path):
 
 # Values used in the CrewBriefing NG configuration tables.
 # Longest alternatives come first so e.g. YES (1 Pos) is not split into YES.
-# A value must be a whole token.  Without the boundaries below, letters inside
-# ordinary words were read as values: the "d" at the end of "installed" (from
-# the wrapped "Cargo Compartment Fire Extinguisher bottles installed" label)
-# matched the "D" alternative and shifted every value one column to the right.
 DIFF_VALUE_RE = re.compile(
     r"""
-    (?<![A-Za-z0-9])
-    (?:
     YES\s*\(\d+\s*Pos\)|
-    Plus\s+\d+|
+    YES\s+Plus\s+\d+|
     YES|NO|
     (?:158|50|\d+)ft\s+AGL|
     \d+\s*mins|
@@ -1155,10 +1173,8 @@ DIFF_VALUE_RE = re.compile(
     COMBINED|SEPARATE|ON/OVHT|OFF/OVHT|
     EASA|FAA|Prohibited|Allowed|D|C|
     Quarts|Liters|%|TWO|ONE|Totalizer|DIAL|ND|TRK|HDG|VREF|
-    Decide|\d+\s+Above|APR\s+DH|
+    Decide|\d+\s+Above|
     \d+
-    )
-    (?![A-Za-z0-9])
     """,
     re.IGNORECASE | re.VERBOSE
 )
@@ -1235,115 +1251,93 @@ DIFF_LABELS = [
 DIFF_LABELS_SORTED = sorted(set(DIFF_LABELS), key=len, reverse=True)
 
 
-def _diff_header_groups(line):
-    """Return [(group, start, centre)] for a 'DESCRIPTION  FGC  FGD/FGE ...'
-    header line of the layout-preserved page text, or []."""
-    m = re.search(r"\bDESCRIPTION\b", line)
+def _parse_diff_values(text, expected):
+    values = []
+    pos = 0
+    while pos < len(text) and len(values) < expected:
+        match = DIFF_VALUE_RE.search(text, pos)
+        if not match:
+            break
+        values.append(re.sub(r"\s+", " ", match.group(0)).strip())
+        pos = match.end()
+    return values
+
+
+def _header_groups_from_line(line):
+    m = re.match(r"\s*DESCRIPTION\s+(.+?)\s*$", line, re.IGNORECASE)
     if not m:
         return []
-    groups = []
-    for t in re.finditer(r"\S+", line[m.end():]):
-        start = m.end() + t.start()
-        end = m.end() + t.end()
-        groups.append((t.group(0), start, (start + end) / 2.0))
-    return groups
-
-
-def _diff_row_label(line, first_group_start):
-    for label in DIFF_LABELS_SORTED:
-        m = re.search(
-            r"(?<![A-Za-z0-9])" + re.escape(label) + r"(?![A-Za-z0-9])",
-            line,
-            re.IGNORECASE
-        )
-        # The label must sit in the DESCRIPTION column, left of the values.
-        if m and m.end() <= first_group_start + 2:
-            return label
-    return None
-
-
-def _diff_values_by_column(line, groups):
-    """Assign every value on the line to the aircraft column it is printed
-    under.  A blank cell therefore stays blank instead of shifting every
-    following value one column to the left."""
-    found = {}
-    region_start = max(0, groups[0][1] - 8)
-    for m in DIFF_VALUE_RE.finditer(line, region_start):
-        centre = (m.start() + m.end()) / 2.0
-        name = min(groups, key=lambda g: abs(g[2] - centre))[0]
-        if name not in found:
-            found[name] = re.sub(r"\s+", " ", m.group(0)).strip()
-    return found
-
-
-def _diff_split_cell(line, next_line, groups):
-    """A few cells hold one value per aircraft letter, e.g. the MTOW of group
-    FGX/Y/Z is printed "Y: 71894  X/Z: 79015" (the second number wraps onto
-    the next line).  Return {group: {letter: value}} for such a cell."""
-    region_start = max(0, groups[0][1] - 8)
-    first = re.search(
-        r"(?<![A-Za-z0-9])[A-Z](?:/[A-Z])*:", line[region_start:]
-    )
-    if not first:
-        return {}
-
-    seg_start = region_start + first.start()
-    seg = line[seg_start:]
-    if next_line is not None:
-        seg += " " + next_line.strip()
-
-    pairs = re.findall(r"([A-Z](?:/[A-Z])*):\s*(\d+)", seg)
-    if not pairs:
-        return {}
-
-    centre = (seg_start + len(line.rstrip())) / 2.0
-    name = min(groups, key=lambda g: abs(g[2] - centre))[0]
-
-    cell = {}
-    for letters, number in pairs:
-        for letter in letters.split("/"):
-            cell[letter] = number
-    return {name: cell}
+    rest = m.group(1).strip()
+    # The group names contain no spaces except separators; slash groups stay intact.
+    return rest.split()
 
 
 def _extract_diff_table(page_text):
     lines = page_text.splitlines()
-
     groups = []
-    header_index = None
-    for i, line in enumerate(lines):
-        groups = _diff_header_groups(line)
-        if groups:
-            header_index = i
-            break
+    for line in lines:
+        if re.match(r"\s*DESCRIPTION\s+", line, re.IGNORECASE):
+            groups = _header_groups_from_line(line)
+            if groups:
+                break
 
     if not groups:
         return {}
 
-    first_start = groups[0][1]
     rows = {}
+    i = 0
 
-    for i in range(header_index + 1, len(lines)):
-        line = lines[i]
-        label = _diff_row_label(line, first_start)
-        if label is None:
+    while i < len(lines):
+        raw = lines[i].strip()
+        if not raw:
+            i += 1
             continue
 
-        values = _diff_values_by_column(line, groups)
+        found = None
+        remainder = None
 
-        # If a wrapped description pushed the values onto the next line.
-        if not values and i + 1 < len(lines):
-            nxt = lines[i + 1]
-            if _diff_row_label(nxt, first_start) is None:
-                values = _diff_values_by_column(nxt, groups)
+        for label in DIFF_LABELS_SORTED:
+            if raw.lower().startswith(label.lower()):
+                found = label
+                remainder = raw[len(label):].strip()
+                break
 
-        nxt = lines[i + 1] if i + 1 < len(lines) else None
-        if nxt is not None and _diff_row_label(nxt, first_start) is not None:
-            nxt = None
-        values.update(_diff_split_cell(line, nxt, groups))
+            # Some table rows have the FCOM chapter number in front of the description.
+            m = re.search(r"\b" + re.escape(label) + r"\b", raw, re.IGNORECASE)
+            if m and m.start() <= 35:
+                found = label
+                remainder = raw[m.end():].strip()
+                break
 
-        if values:
-            rows.setdefault(label, {}).update(values)
+        if found is None:
+            i += 1
+            continue
+
+        combined = remainder or ""
+        j = i
+
+        # Some descriptions wrap onto the next PDF text line
+        # before their aircraft values (EGT and Cargo Fire Extinguisher).
+        while len(_parse_diff_values(combined, len(groups))) < len(groups):
+            if j + 1 >= len(lines):
+                break
+            nxt = lines[j + 1].strip()
+            if any(
+                nxt.lower().startswith(label.lower())
+                for label in DIFF_LABELS_SORTED
+            ):
+                break
+            if re.match(r"^(?:Automatic Flight|FCOM Chapter|L Limitations|\d+\s+)",
+                        nxt, re.IGNORECASE):
+                break
+            combined = (combined + " " + nxt).strip()
+            j += 1
+
+        values = _parse_diff_values(combined, len(groups))
+        if len(values) == len(groups):
+            rows[found] = dict(zip(groups, values))
+
+        i = j + 1
 
     return rows
 
@@ -1352,9 +1346,7 @@ def parse_ng_differences(pdf_path):
     reader = PdfReader(str(pdf_path))
     tables = {}
     for page in reader.pages:
-        # Layout mode keeps the column positions, which is what lets each
-        # value be matched to the right aircraft group.
-        text = page.extract_text(extraction_mode="layout") or ""
+        text = page.extract_text() or ""
         table = _extract_diff_table(text)
         for description, values_by_group in table.items():
             if description not in tables:
@@ -1381,15 +1373,9 @@ def aircraft_difference_data(registration, pdf_path, ng_tables=None, aircraft_ma
         ng_tables = parse_ng_differences(pdf_path)
 
     rows = {}
-    letter = suffix[-1:]
     for description, values_by_group in ng_tables.items():
         if group in values_by_group:
-            value = values_by_group[group]
-            if isinstance(value, dict):
-                # e.g. group FGX/Y/Z: "Y: 71894  X/Z: 79015"
-                value = value.get(letter)
-            if value is not None:
-                rows[description] = value
+            rows[description] = values_by_group[group]
 
     return {"group": group, "rows": rows}
 
@@ -1437,24 +1423,16 @@ def apply_underload(data, diff_rows=None):
 # NOTAMS — AIRPORT GROUPED, ONE LOGICAL NOTAM PER LINE
 # ============================================================
 
-# NOTAMs whose text matches any of these patterns are removed from the
-# briefing.  To remove another kind of NOTAM, add one line to this list
-# (regular expression, not case sensitive).  \b means "whole word".
-NOTAM_REMOVE_PATTERNS = [
-    r"grass\s+cutting",
-    r"uas\s+ops",
-    r"unmanned\s+(?:aerial\s+)?(?:vehicle|aircraft)",
-    r"unmanned\s+aircraft\s+systems",
-    r"\buav\b.*\bops\b",
-    r"\bdrone\b",
-    r"training\s+(?:flight|ops|operation|exercise)",
-    r"flight\s+training",
-    r"\bTRG\b",
-    r"\bRPAS\b",
-]
-
 NOTAM_IGNORE_TEXT = re.compile(
-    "|".join(NOTAM_REMOVE_PATTERNS),
+    r"grass\s+cutting|"
+    r"uas\s+ops|"
+    r"unmanned\s+(?:aerial\s+)?(?:vehicle|aircraft)|"
+    r"unmanned\s+aircraft\s+systems|"
+    r"\buav\b.*\bops\b|"
+    r"\bdrone\b|"
+    r"training\s+(?:flight|ops|operation|exercise)|"
+    r"flight\s+training|"
+    r"\bTRG\b",
     re.IGNORECASE
 )
 
@@ -1612,115 +1590,7 @@ def extract_and_filter_notams(all_text):
 # WEATHER — AIRPORT GROUPED
 # ============================================================
 
-# ============================================================
-# WEATHER COLOUR HIGHLIGHTS
-# ============================================================
-# The source PDF prints significant weather (BKN010, BR, FG, CAVOK ...) in
-# colour.  The briefing is printed in black and white, so every word that is
-# drawn in any non-black colour is wrapped in WX_START / WX_END markers and
-# later written in bold with an underline.  The colour itself is not copied.
-
-WX_START = "\ue000"
-WX_END = "\ue001"
-
-
-def _wx_is_colour(rgb):
-    # Black, white and greys are not "colour"; red, yellow, green ... are.
-    return (max(rgb) - min(rgb)) > 0.15
-
-
-def _wx_to_rgb(kind, args):
-    try:
-        v = [float(a) for a in args]
-    except Exception:
-        return None
-    if kind == "g" and len(v) == 1:
-        return (v[0],) * 3
-    if kind == "rg" and len(v) == 3:
-        return tuple(v)
-    if kind == "k" and len(v) == 4:
-        c, m, y, k = v
-        return ((1 - c) * (1 - k), (1 - m) * (1 - k), (1 - y) * (1 - k))
-    return None
-
-
-def _wx_op_text(item):
-    raw = getattr(item, "original_bytes", None)
-    if raw is None:
-        raw = str(item).encode("latin-1", "replace")
-    return raw.decode("latin-1")
-
-
-def page_text_with_colour_marks(page):
-    """Return (marked_text, plain_text) for one page.  Words drawn in a
-    non-black colour are wrapped in WX_START / WX_END."""
-    state = {"colour": False}
-    stack = []
-    shows = []
-
-    def before(op, args, cm, tm):
-        o = op.decode("latin-1") if isinstance(op, bytes) else op
-        if o == "q":
-            stack.append(state["colour"])
-        elif o == "Q":
-            if stack:
-                state["colour"] = stack.pop()
-        elif o in ("g", "rg", "k"):
-            rgb = _wx_to_rgb(o, args)
-            if rgb is not None:
-                state["colour"] = _wx_is_colour(rgb)
-        elif o in ("sc", "scn"):
-            rgb = _wx_to_rgb({1: "g", 3: "rg", 4: "k"}.get(len(args), ""), args)
-            if rgb is not None:
-                state["colour"] = _wx_is_colour(rgb)
-        elif o in ("Tj", "'", '"', "TJ"):
-            if o == "TJ":
-                items = list(args[0])
-            elif o == '"':
-                items = [args[2]]
-            else:
-                items = [args[0]]
-            for item in items:
-                if isinstance(item, (int, float)):
-                    continue
-                shows.append((_wx_op_text(item), state["colour"]))
-
-    plain = page.extract_text(visitor_operand_before=before) or ""
-    mask = [False] * len(plain)
-
-    # Line the individual text-drawing commands up with the extracted text.
-    pos = 0
-    for text, coloured in shows:
-        if not text.strip():
-            continue
-        idx = plain.find(text, pos)
-        if idx < 0:
-            text = text.strip()
-            idx = plain.find(text, pos)
-        if idx < 0:
-            continue
-        if coloured:
-            for k in range(idx, idx + len(text)):
-                mask[k] = True
-        pos = idx + len(text)
-
-    out, inside = [], False
-    for ch, flagged in zip(plain, mask):
-        on = flagged and not ch.isspace()
-        if on and not inside:
-            out.append(WX_START)
-            inside = True
-        elif not on and inside:
-            out.append(WX_END)
-            inside = False
-        out.append(ch)
-    if inside:
-        out.append(WX_END)
-
-    return "".join(out), plain
-
-
-def extract_weather_groups(page_texts, marked_text=None):
+def extract_weather_groups(page_texts):
     start_page = None
 
     for i, text in enumerate(page_texts):
@@ -1742,26 +1612,18 @@ def extract_weather_groups(page_texts, marked_text=None):
 
     for page_index in range(start_page, len(page_texts)):
         text = page_texts[page_index]
-        if marked_text is not None:
-            try:
-                text = marked_text(page_index)
-            except Exception:
-                text = page_texts[page_index]
 
         for raw in text.splitlines():
             line = re.sub(r"\s+", " ", raw).strip()
             if not line:
                 continue
 
-            # Markers must never confuse the keyword tests below.
-            probe = line.replace(WX_START, "").replace(WX_END, "")
-
             # The airport weather section ends dynamically when FlightGroup
             # starts its SIGMET/advisory material.  Do not allow any of that
             # material, or anything after it, into the weather output.
             if re.search(
                 r"^(?:SIGMET\(s\)|SIGMET\s+REPORTS?|No Volcanic Ash Advisories|No Tropical Cyclone Advisories|End of WX information)(?:\s|$)",
-                probe,
+                line,
                 re.IGNORECASE
             ):
                 weather_finished = True
@@ -1774,7 +1636,7 @@ def extract_weather_groups(page_texts, marked_text=None):
 
             hm = re.match(
                 r"^\s*(?:Flight group apt|Adequate airport)\s+([A-Z]{4})\b",
-                probe,
+                line,
                 re.IGNORECASE
             )
 
@@ -1792,14 +1654,14 @@ def extract_weather_groups(page_texts, marked_text=None):
             if not in_wx or current is None:
                 continue
 
-            if re.match(r"^METAR\b", probe, re.IGNORECASE):
+            if re.match(r"^METAR\b", line, re.IGNORECASE):
                 value = re.sub(r"^METAR\s+", "METAR ", line, flags=re.IGNORECASE)
                 value = re.sub(r"^(METAR\s+\d{6}Z)\s+METAR\s+", r"\1 ", value, flags=re.IGNORECASE)
                 current["metars"].append(value)
                 continue
 
-            if re.match(r"^TAF\b", probe, re.IGNORECASE):
-                if re.match(r"^TAF\s+No TAF found\.?$", probe, re.IGNORECASE):
+            if re.match(r"^TAF\b", line, re.IGNORECASE):
+                if re.match(r"^TAF\s+No TAF found\.?$", line, re.IGNORECASE):
                     continue
                 current["tafs"].append(line)
                 continue
@@ -1807,7 +1669,7 @@ def extract_weather_groups(page_texts, marked_text=None):
             # Continuation lines belong to the most recent TAF.
             if current["tafs"] and not re.match(
                 r"^(?:METAR|TAF|Flight group apt|Adequate airport|The following|WX messages)\b",
-                probe,
+                line,
                 re.IGNORECASE
             ):
                 current["tafs"][-1] += " " + line
@@ -1832,95 +1694,6 @@ def extract_weather_groups(page_texts, marked_text=None):
         "airports": clean,
         "chart_pages": find_first_flight_chart_pages(page_texts),
     }
-
-
-def find_flight_chart_blocks(page_texts):
-    """Each flight has its own group of weather chart pages (wind/temperature
-    prognostic chart, vertical cross section, significant weather chart),
-    followed by a SIGMET chart page that is not used.  Return one entry per
-    flight: {"pages": [...], "route": "FAOR-FALE", "valid": "0400"}."""
-    blocks = []
-    current = None
-
-    for i, text in enumerate(page_texts):
-        starts_block = (
-            re.search(r"WIND/TEMPERATURE", text)
-            and re.search(r"PROGNOSTIC\s+CHART", text)
-        )
-
-        if starts_block:
-            m = re.search(
-                r"PROGNOSTIC\s+CHART\s+([A-Z]{4})\s*-\s*([A-Z]{4})\s+VALID\s+(\d{4})",
-                text
-            )
-            current = {
-                "pages": [i],
-                "route": f"{m.group(1)}-{m.group(2)}" if m else None,
-                "valid": m.group(3) if m else None,
-            }
-            blocks.append(current)
-            continue
-
-        if current is None:
-            continue
-
-        # The SIGMET chart (and anything after it) ends the block.
-        if re.search(
-            r"SIGMET\s+REPORTS|SIGMET CHART|End of displayed on the chart SIGMET reports",
-            text,
-            re.IGNORECASE
-        ):
-            current = None
-            continue
-
-        if re.search(
-            r"VERTICAL CROSS SECTION|FIXED TIME PROGNOSTIC CHART|SIGNIFICANT WEATHER",
-            text,
-            re.IGNORECASE
-        ):
-            current["pages"].append(i)
-        else:
-            current = None
-
-    return blocks
-
-
-def _flight_minutes(value):
-    m = re.match(r"^\s*(\d+):(\d{2})\s*$", str(value or ""))
-    return int(m.group(1)) * 60 + int(m.group(2)) if m else -1
-
-
-def choose_chart_pages(page_texts, flights):
-    """Pages of the weather charts for the flight with the longest flight
-    time (the earliest of them if several are equal)."""
-    blocks = find_flight_chart_blocks(page_texts)
-
-    if not blocks or not flights:
-        return find_first_flight_chart_pages(page_texts), None
-
-    best = max(
-        range(len(flights)),
-        key=lambda i: (_flight_minutes(flights[i].get("flight_time")), -i)
-    )
-    flight = flights[best]
-    route = f'{flight.get("departure")}-{flight.get("destination")}'
-    etd = re.sub(r"\D", "", str(flight.get("etd") or ""))
-
-    # 1. same route and same valid time as the flight's departure time
-    for block in blocks:
-        if block["route"] == route and block["valid"] == etd:
-            return block["pages"], flight
-
-    # 2. same route (only if that is unambiguous)
-    same_route = [b for b in blocks if b["route"] == route]
-    if len(same_route) == 1:
-        return same_route[0]["pages"], flight
-
-    # 3. charts are in flight order
-    if best < len(blocks):
-        return blocks[best]["pages"], flight
-
-    return blocks[0]["pages"], flights[0]
 
 
 def find_first_flight_chart_pages(page_texts):
@@ -1975,25 +1748,6 @@ def extract_equipment(text):
 # BUILD FINAL DATA — KEEP FLIGHTYOKE DATA UNCHANGED
 # ============================================================
 
-def extract_first_officers(page_texts):
-    """Map flight number -> first officer name from the FLIGHT INFORMATION
-    pages ("Flight: SFR810 ... First Officer: Name")."""
-    result = {}
-    for text in page_texts:
-        for m in re.finditer(
-            r"Flight:\s*(?P<flight>[A-Z]{2,4}\d{3,4})\b(?P<body>.*?)"
-            r"First Officer:[ \t]*(?P<fo>[^\r\n]*)",
-            text,
-            re.DOTALL,
-        ):
-            if len(m.group("body")) > 300:
-                continue
-            name = m.group("fo").strip()
-            if name:
-                result[m.group("flight").upper()] = name.upper()
-    return result
-
-
 def build_results(pdf_file):
     reader = PdfReader(pdf_file)
     page_texts = [page.extract_text() or "" for page in reader.pages]
@@ -2006,12 +1760,9 @@ def build_results(pdf_file):
     aircraft_map = build_dynamic_aircraft_map(ng_pdf) if ng_pdf else {}
 
     results = []
-    first_officers = extract_first_officers(page_texts)
 
     for flight in flights:
         data = extract_flight(flight["text"], flight)
-        data["first_officer"] = first_officers.get(
-            str(data.get("flight", "")).upper(), "")
         data["equipment"] = extract_equipment(flight["text"])
 
         diff_data = aircraft_difference_data(
@@ -2027,14 +1778,7 @@ def build_results(pdf_file):
         results.append(data)
 
     notams = extract_and_filter_notams(all_text)
-    def marked_text(page_index):
-        return page_text_with_colour_marks(reader.pages[page_index])[0]
-
-    weather = extract_weather_groups(page_texts, marked_text)
-
-    chart_pages, chart_flight = choose_chart_pages(page_texts, results)
-    weather["chart_pages"] = chart_pages
-    weather["chart_flight"] = chart_flight
+    weather = extract_weather_groups(page_texts)
 
     return {
         "flights": results,
@@ -2238,15 +1982,15 @@ def _brief_notam(n):
     return " | ".join(p for p in (number, date_part, first) if p)
 
 
-UNDERLOAD_TABLE_MARKER = "@@UNDERLOAD_TABLE@@"
-
-
 def briefing_logical_lines(output):
     lines = ["FLIGHT BRIEFING", "", "UNDERLOAD", ""]
     flights = output.get("flights", [])[:4]
 
     if flights:
-        lines.append(UNDERLOAD_TABLE_MARKER)
+        lines.append("    ".join(d.get("flight", "") for d in flights))
+        lines.append("ZFW  " + _underload_row(flights, "max_zfw", "zfw", "zfw_underload"))
+        lines.append("TOW  " + _underload_row(flights, "max_tow", "towt", "tow_underload"))
+        lines.append("LDW  " + _underload_row(flights, "max_ldw", "lndwt", "ldw_underload"))
         lines.append("")
 
     blocks = _difference_blocks(output)
@@ -2357,70 +2101,6 @@ def create_briefing(output, source_pdf):
             c.drawString(left + indent, y, current)
             y -= leading
 
-    def write_marked(text, size=None, indent=0):
-        """Like write_wrapped, but words between WX_START and WX_END are
-        written in bold and underlined (the print-friendly highlight)."""
-        nonlocal y
-
-        size = size or font_size
-        max_width = page_w - left - right - indent
-        space_w = stringWidth(" ", "Helvetica", size)
-
-        words, word, piece, styled = [], [], "", False
-        for ch in str(text) + " ":
-            if ch in (WX_START, WX_END) or ch.isspace():
-                if piece:
-                    word.append((piece, styled))
-                    piece = ""
-                if ch == WX_START:
-                    styled = True
-                elif ch == WX_END:
-                    styled = False
-                elif word:
-                    words.append(word)
-                    word = []
-            else:
-                piece += ch
-
-        def word_width(w):
-            return sum(
-                stringWidth(p, "Helvetica-Bold" if s else "Helvetica", size)
-                for p, s in w
-            )
-
-        lines, current, current_w = [], [], 0.0
-        for w in words:
-            ww = word_width(w)
-            add = ww if not current else space_w + ww
-            if current and current_w + add > max_width:
-                lines.append(current)
-                current, current_w = [w], ww
-            else:
-                current.append(w)
-                current_w += add
-        if current:
-            lines.append(current)
-
-        for line_words in lines:
-            if y < bottom:
-                c.showPage()
-                y = top
-            x = left + indent
-            for k, w in enumerate(line_words):
-                if k:
-                    x += space_w
-                for p, s in w:
-                    font = "Helvetica-Bold" if s else "Helvetica"
-                    c.setFont(font, size)
-                    c.drawString(x, y, p)
-                    pw = stringWidth(p, font, size)
-                    if s:
-                        c.setLineWidth(0.7)
-                        c.line(x, y - 1.4, x + pw, y - 1.4)
-                        c.setLineWidth(1)
-                    x += pw
-            y -= leading
-
     # --------------------------------------------------------
     # LOCKED MANUAL RTOW / OPERATIONAL BLOCK
     # --------------------------------------------------------
@@ -2428,20 +2108,13 @@ def create_briefing(output, source_pdf):
         c.setFont("Helvetica-Bold" if bold else "Helvetica", size)
         c.drawString(x, yy, str(value))
 
-    # Manual write-in lines: all start at the same x, are one third of the
-    # page width, and have generous spacing for writing with a pen.
-    manual_labels = ("Parking Bay", "Tankering", "Snags", "Autoland")
-    manual_line_x = left + max(
-        stringWidth(t, "Helvetica-Bold", 8) for t in manual_labels
-    ) + 3 * mm
-    manual_line_w = (page_w - left - right) / 3.0
-    manual_spacing = 26
-
     def manual_line(label):
         nonlocal y
         manual_text(left, y, label, bold=True, size=8)
-        c.line(manual_line_x, y - 1.5, manual_line_x + manual_line_w, y - 1.5)
-        y -= manual_spacing
+        label_w = stringWidth(label, "Helvetica-Bold", 8)
+        line_x = left + label_w + 3 * mm
+        c.line(line_x, y - 1.5, page_w - right, y - 1.5)
+        y -= 10
 
     manual_text(left, y, "RTOW", bold=True, size=10)
     y -= 4
@@ -2478,78 +2151,7 @@ def create_briefing(output, source_pdf):
     manual_line("Autoland")
     y -= 4
 
-    def draw_underload_table():
-        """Underload as a table: flight numbers centred over their own
-        column, with vertical lines separating the columns."""
-        nonlocal y
-        flights = output.get("flights", [])[:4]
-        if not flights:
-            return
-
-        rows = (
-            ("ZFW", "max_zfw", "zfw", "zfw_underload"),
-            ("TOW", "max_tow", "towt", "tow_underload"),
-            ("LDW", "max_ldw", "lndwt", "ldw_underload"),
-        )
-        row_h = 17
-        label_w = 34
-        table_w = page_w - left - right
-        col_w = (table_w - label_w) / 4.0
-        ncols = len(flights)
-        x_cols = left + label_w
-        x_end = x_cols + col_w * ncols
-        total_h = row_h * (len(rows) + 1)
-
-        if y - total_h < bottom:
-            c.showPage()
-            y = top
-
-        table_top = y + 4
-        table_bottom = table_top - total_h
-
-        c.setLineWidth(0.6)
-        for i in range(ncols + 1):
-            xl = x_cols + col_w * i
-            c.line(xl, table_top, xl, table_bottom)
-        c.line(left, table_top - row_h, x_end, table_top - row_h)
-        c.line(left, table_bottom, x_end, table_bottom)
-
-        for i, d in enumerate(flights):
-            cx = x_cols + col_w * (i + 0.5)
-            c.setFont("Helvetica-Bold", 9.5)
-            c.drawCentredString(cx, table_top - row_h + 5, d.get("flight", ""))
-
-        for r, (label, max_key, actual_key, under_key) in enumerate(rows):
-            base = table_top - row_h * (r + 2) + 5
-            c.setFont("Helvetica-Bold", 8.5)
-            c.drawString(left + 2, base, label)
-            for i, d in enumerate(flights):
-                cx = x_cols + col_w * (i + 0.5)
-                maximum = _fmt_weight(d.get(max_key))
-                actual = _fmt_weight(d.get(actual_key))
-                under = _fmt_weight(d.get(under_key))
-                if maximum and actual and under:
-                    part1 = f"{maximum} - {actual} = "
-                    part2 = f"{under} KG"
-                    w1 = stringWidth(part1, "Helvetica", 8)
-                    w2 = stringWidth(part2, "Helvetica-Bold", 8)
-                    sx = cx - (w1 + w2) / 2.0
-                    c.setFont("Helvetica", 8)
-                    c.drawString(sx, base, part1)
-                    c.setFont("Helvetica-Bold", 8)
-                    c.drawString(sx + w1, base, part2)
-                else:
-                    c.setFont("Helvetica", 8)
-                    c.drawCentredString(cx, base, "--")
-
-        c.setLineWidth(1)
-        y = table_bottom - 16
-
     for line_text in briefing_logical_lines(output):
-        if line_text == UNDERLOAD_TABLE_MARKER:
-            draw_underload_table()
-            continue
-
         if line_text == "":
             y -= leading * 0.45
             continue
@@ -2567,8 +2169,6 @@ def create_briefing(output, source_pdf):
             write_wrapped(line_text, bold=True, size=9)
         elif re.match(r"^[A-Z]{2,4}\d{3,4}$", line_text):
             write_wrapped(line_text, bold=True, size=11)
-        elif WX_START in line_text:
-            write_marked(line_text)
         else:
             write_wrapped(line_text)
 
@@ -2649,19 +2249,9 @@ def main():
         "TAFs retained:",
         sum(len(a["tafs"]) for a in output["weather"].get("airports", []))
     )
-    chart_flight = output["weather"].get("chart_flight")
     print(
-        "Weather chart pages:",
-        len(output["weather"].get("chart_pages", [])),
-        (
-            "(longest flight: %s %s-%s %s)" % (
-                chart_flight.get("flight"),
-                chart_flight.get("departure"),
-                chart_flight.get("destination"),
-                chart_flight.get("flight_time"),
-            )
-            if chart_flight else ""
-        )
+        "First-flight weather chart pages:",
+        len(output["weather"].get("chart_pages", []))
     )
     print("FlightYoke.pdf created")
     print("Briefing.pdf created")
