@@ -980,15 +980,15 @@ def flight_panel(c, x, y, w, h, d):
     manual_top = info_bottom
     manual_h = manual_top - manual_bottom
 
-    manual_labels = ("ATIS:", "DEP:", "ATIS:", "FA:")
+    manual_labels = ("ATIS:", "DEP:", "ATIS:", "Crew:")
     row_h = manual_h / 4
     for i, label in enumerate(manual_labels):
         yy = manual_top - (i + 1) * row_h
-        fit_text(c, label, x + 7, yy + row_h - 13,
+        fit_text(c, label, x + 7, yy + row_h - 22,
                  35, 10, 6, 4.5, "Helvetica-Bold")
         # Writing line extends across the left manual area.
-        line(c, x + 38, yy + row_h - 16,
-             right_x - 7, yy + row_h - 16)
+        line(c, x + 38, yy + row_h - 25,
+             right_x - 7, yy + row_h - 25)
 
     # --------------------------------------------------------
     # RIGHT SIDE: CPT / NAME / D=A= / CTOT / SPECIALS / PBAY / DGR
@@ -1016,7 +1016,6 @@ def flight_panel(c, x, y, w, h, d):
 
     # D =
     d_bottom = hdr_bottom - d_h
-    line(c, right_x, d_bottom, x + w, d_bottom)
     fit_text(c, "D =", right_x + 6, d_bottom + 6,
              25, 9, 6, 4.5, "Helvetica-Bold")
     line(c, right_x + 28, d_bottom + 6, x + w - 7, d_bottom + 6)
