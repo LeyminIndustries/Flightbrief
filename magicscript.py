@@ -811,21 +811,27 @@ def flight_panel(c, x, y, w, h, d):
     # --------------------------------------------------------
     # ROUTING ROW — LOCKED MASTER LAYOUT
     # --------------------------------------------------------
-    route_h = 43
+    route_h = 32
     route_y = header_y - route_h
-    sid_w = w * 0.25
-    route_w = w * 0.55
-    star_w = w - sid_w - route_w
+    sid_w = w * 0.27
+    star_w = w * 0.27
+    route_w = w - sid_w - star_w
 
-    line(c, x + sid_w, route_y, x + sid_w, header_y)
-    line(c, x + sid_w + route_w, route_y,
-         x + sid_w + route_w, header_y)
-
-    cell_text(c, x, route_y, sid_w, route_h, "SID", d.get("sid", ""), 6, 8)
-    cell_text(c, x + sid_w, route_y, route_w, route_h,
-              "ROUTE", d.get("route", ""), 6, 7)
-    cell_text(c, x + sid_w + route_w, route_y, star_w, route_h,
-              "STAR", d.get("star", ""), 6, 7)
+    # Three separate boxes, each closed on all four sides.
+    for bx, bw, label, key in (
+        (x, sid_w, "SID", "sid"),
+        (x + sid_w, route_w, "ROUTE", "route"),
+        (x + sid_w + route_w, star_w, "STAR", "star"),
+    ):
+        c.rect(bx, route_y, bw, route_h)
+        fit_text(c, label, bx + 5, route_y + route_h - 9,
+                 bw - 10, 7, 5.5, 4.5, "Helvetica-Bold")
+        value = str(d.get(key, "") or "")
+        if key in ("sid", "star"):
+            # Allow a line break after each dot, never mid-word.
+            value = value.replace(".", ". ").replace(".  ", ". ")
+        fit_text(c, value, bx + 5, route_y + route_h - 18,
+                 bw - 10, route_h - 12, 7, 4.5, "Helvetica-Bold")
 
     # --------------------------------------------------------
     # FUEL / ALTERNATE ROW — LOCKED MASTER LAYOUT
