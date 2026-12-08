@@ -771,7 +771,11 @@ def format_registration(reg):
 
 
 def flight_panel(c, x, y, w, h, d):
-    # OUTER FLIGHT BLOCK — keep the established 4-flight A4 geometry.
+    # Leave 1 cm clear at the top of every block so the yoke clip never
+    # covers any printed content.
+    h = h - 28.35
+
+    # OUTER FLIGHT BLOCK.
     c.rect(x, y, w, h)
 
     if not d:
@@ -836,7 +840,7 @@ def flight_panel(c, x, y, w, h, d):
     # --------------------------------------------------------
     # FUEL / ALTERNATE ROW — LOCKED MASTER LAYOUT
     # --------------------------------------------------------
-    fuel_h = 43
+    fuel_h = 34
     fuel_y = route_y - fuel_h
     # LOCKED MASTER FUEL / FLIGHT DATA ROW:
     # DIST NM | CI | FL | TRIP FUEL | ALT1 | ALT2 | FINAL RES
@@ -855,58 +859,57 @@ def flight_panel(c, x, y, w, h, d):
     # The first three fields are the small navigation/performance fields;
     # the remaining four retain the fuel/alternate fields.
     widths = [
-        w * 0.12,   # DIST NM
-        w * 0.08,   # CI
-        w * 0.08,   # FL
-        w * 0.18,   # TRIP FUEL
+        w * 0.11,   # DIST NM
+        w * 0.07,   # CI
+        w * 0.12,   # FL
+        w * 0.17,   # TRIP FUEL
         w * 0.18,   # ALT1
         w * 0.18,   # ALT2
-        w * 0.18,   # FINAL RES
+        w * 0.17,   # FINAL RES
     ]
 
     cx = x
     for i, ((label, value), cell_w) in enumerate(zip(fuel_values, widths)):
-        if i > 0:
-            line(c, cx, fuel_y, cx, route_y)
-        cell_text(c, cx, fuel_y, cell_w, fuel_h, label, value, 5.5, 8)
+        c.rect(cx, fuel_y, cell_w, fuel_h)
+        cell_text(c, cx, fuel_y, cell_w, fuel_h, label, value, 5.5, 8, 5)
         cx += cell_w
 
     # --------------------------------------------------------
     # PAX / TOTAL FUEL / ENDURANCE — LOCKED MASTER LAYOUT
     # --------------------------------------------------------
-    pax_h = 42
+    pax_h = 32
     pax_y = fuel_y - pax_h
     pax_w = 78
     total_w = 115
     endurance_w = w - pax_w - total_w
 
-    line(c, x + pax_w, pax_y, x + pax_w, fuel_y)
-    line(c, x + pax_w + total_w, pax_y,
-         x + pax_w + total_w, fuel_y)
+    c.rect(x, pax_y, pax_w, pax_h)
+    c.rect(x + pax_w, pax_y, total_w, pax_h)
+    c.rect(x + pax_w + total_w, pax_y, endurance_w, pax_h)
 
     px = x
     padding = 8
-    fit_text(c, "PAX", px + padding, pax_y + pax_h - 13,
+    fit_text(c, "PAX", px + padding, pax_y + pax_h - 12,
              35, 9, 6, 5, "Helvetica-Bold")
-    fit_text(c, d.get("pax", ""), px + padding, pax_y + 8,
+    fit_text(c, d.get("pax", ""), px + padding, pax_y + 6,
              35, 14, 8, 5, "Helvetica-Bold")
-    c.rect(px + 44, pax_y + 7, 28, 28)
+    c.rect(px + 46, pax_y + 5, 22, 22)
 
     tx = x + pax_w
-    fit_text(c, "TOTAL FUEL", tx + 8, pax_y + pax_h - 13,
+    fit_text(c, "TOTAL FUEL", tx + 8, pax_y + pax_h - 12,
              65, 9, 6, 5, "Helvetica-Bold")
-    fit_text(c, d.get("min_fuel", ""), tx + 8, pax_y + 8,
+    fit_text(c, d.get("min_fuel", ""), tx + 8, pax_y + 6,
              58, 14, 8, 5, "Helvetica-Bold")
-    c.rect(tx + 78, pax_y + 7, 28, 28)
+    c.rect(tx + 86, pax_y + 5, 22, 22)
 
     ex = x + pax_w + total_w
     cell_text(c, ex, pax_y, endurance_w, pax_h,
-              "ENDURANCE", d.get("min_endurance", ""), 6, 8)
+              "ENDURANCE", d.get("min_endurance", ""), 6, 8, 5)
 
     # --------------------------------------------------------
     # WEIGHTS — LOCKED MASTER LAYOUT
     # --------------------------------------------------------
-    weight_h = 42
+    weight_h = 32
     weight_y = pax_y - weight_h
     weight_values = [
         ("ZFW", d.get("zfw", "")),
@@ -917,9 +920,8 @@ def flight_panel(c, x, y, w, h, d):
     weight_w = w / 4
     for i, (label, value) in enumerate(weight_values):
         cx = x + i * weight_w
-        if i > 0:
-            line(c, cx, weight_y, cx, pax_y)
-        cell_text(c, cx, weight_y, weight_w, weight_h, label, value, 6, 8)
+        c.rect(cx, weight_y, weight_w, weight_h)
+        cell_text(c, cx, weight_y, weight_w, weight_h, label, value, 6, 8, 5)
 
     # --------------------------------------------------------
     # BOTTOM AREA — MATCH THE PHYSICAL YOKE EXAMPLE
@@ -939,7 +941,7 @@ def flight_panel(c, x, y, w, h, d):
     # LEFT SIDE: CONT / TAXI / EXTRA / NOTES
     # --------------------------------------------------------
     # This row sits immediately below the weights, as on the physical yoke.
-    info_h = 48
+    info_h = 36
     info_top = bottom_top
     info_bottom = info_top - info_h
 
@@ -956,18 +958,18 @@ def flight_panel(c, x, y, w, h, d):
         (extra_x, "EXTRA", small_w),
         (notes_x, "NOTES", notes_w),
     ):
-        fit_text(c, label, xx + 6, info_top - 14,
+        c.rect(xx, info_bottom, width, info_h)
+        fit_text(c, label, xx + 6, info_top - 12,
                  width - 12, 10, 5.5, 4.5, "Helvetica-Bold")
 
-    fit_text(c, d.get("cont_fuel", ""), cont_x + 6, info_top - 34,
+    fit_text(c, d.get("cont_fuel", ""), cont_x + 6, info_top - 27,
              small_w - 12, 12, 7, 4.5, "Helvetica-Bold")
-    fit_text(c, d.get("taxi", ""), taxi_x + 6, info_top - 34,
+    fit_text(c, d.get("taxi", ""), taxi_x + 6, info_top - 27,
              small_w - 12, 12, 7, 4.5, "Helvetica-Bold")
-    fit_text(c, d.get("cont_time", ""), extra_x + 6, info_top - 34,
+    fit_text(c, d.get("cont_time", ""), extra_x + 6, info_top - 27,
              small_w - 12, 12, 7, 4.5, "Helvetica-Bold")
 
     # One horizontal divider, leaving the large lower area open for notes.
-    line(c, x + 6, info_bottom, right_x - 6, info_bottom)
 
     # --------------------------------------------------------
     # LEFT SIDE: MANUAL ATIS / DEP / ATIS / FA AREA
@@ -992,7 +994,7 @@ def flight_panel(c, x, y, w, h, d):
     # --------------------------------------------------------
     # Heights are fixed relative to the existing bottom area so the outer
     # flight panel and all upper rows remain unchanged.
-    name_h = 38
+    name_h = 36
     d_h = 21
     a_h = 21
     ctot_h = 25
