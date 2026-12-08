@@ -1011,9 +1011,8 @@ def flight_panel(c, x, y, w, h, d):
     # Header: "red box" sits above D = and A =.
     hdr_h = 13
     hdr_bottom = top - hdr_h
-    line(c, right_x, hdr_bottom, x + w, hdr_bottom)
-    fit_text(c, "red box", right_x + 7, hdr_bottom + 4,
-             right_w - 14, 9, 6, 4.5, "Helvetica-Bold")
+    fit_text(c, "Red Box", right_x + 7, hdr_bottom + 4,
+             right_w - 14, 9, 6, 4.5, "Helvetica-Bold", align="center")
 
     # D =
     d_bottom = hdr_bottom - d_h
