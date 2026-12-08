@@ -1628,7 +1628,115 @@ def extract_and_filter_notams(all_text):
 # WEATHER — AIRPORT GROUPED
 # ============================================================
 
-def extract_weather_groups(page_texts):
+# ============================================================
+# WEATHER COLOUR HIGHLIGHTS
+# ============================================================
+# The source PDF prints significant weather (BKN010, BR, FG, CAVOK ...) in
+# colour.  The briefing is printed in black and white, so every word that is
+# drawn in any non-black colour is wrapped in WX_START / WX_END markers and
+# later written in bold with an underline.  The colour itself is not copied.
+
+WX_START = "\ue000"
+WX_END = "\ue001"
+
+
+def _wx_is_colour(rgb):
+    # Black, white and greys are not "colour"; red, yellow, green ... are.
+    return (max(rgb) - min(rgb)) > 0.15
+
+
+def _wx_to_rgb(kind, args):
+    try:
+        v = [float(a) for a in args]
+    except Exception:
+        return None
+    if kind == "g" and len(v) == 1:
+        return (v[0],) * 3
+    if kind == "rg" and len(v) == 3:
+        return tuple(v)
+    if kind == "k" and len(v) == 4:
+        c, m, y, k = v
+        return ((1 - c) * (1 - k), (1 - m) * (1 - k), (1 - y) * (1 - k))
+    return None
+
+
+def _wx_op_text(item):
+    raw = getattr(item, "original_bytes", None)
+    if raw is None:
+        raw = str(item).encode("latin-1", "replace")
+    return raw.decode("latin-1")
+
+
+def page_text_with_colour_marks(page):
+    """Return (marked_text, plain_text) for one page.  Words drawn in a
+    non-black colour are wrapped in WX_START / WX_END."""
+    state = {"colour": False}
+    stack = []
+    shows = []
+
+    def before(op, args, cm, tm):
+        o = op.decode("latin-1") if isinstance(op, bytes) else op
+        if o == "q":
+            stack.append(state["colour"])
+        elif o == "Q":
+            if stack:
+                state["colour"] = stack.pop()
+        elif o in ("g", "rg", "k"):
+            rgb = _wx_to_rgb(o, args)
+            if rgb is not None:
+                state["colour"] = _wx_is_colour(rgb)
+        elif o in ("sc", "scn"):
+            rgb = _wx_to_rgb({1: "g", 3: "rg", 4: "k"}.get(len(args), ""), args)
+            if rgb is not None:
+                state["colour"] = _wx_is_colour(rgb)
+        elif o in ("Tj", "'", '"', "TJ"):
+            if o == "TJ":
+                items = list(args[0])
+            elif o == '"':
+                items = [args[2]]
+            else:
+                items = [args[0]]
+            for item in items:
+                if isinstance(item, (int, float)):
+                    continue
+                shows.append((_wx_op_text(item), state["colour"]))
+
+    plain = page.extract_text(visitor_operand_before=before) or ""
+    mask = [False] * len(plain)
+
+    # Line the individual text-drawing commands up with the extracted text.
+    pos = 0
+    for text, coloured in shows:
+        if not text.strip():
+            continue
+        idx = plain.find(text, pos)
+        if idx < 0:
+            text = text.strip()
+            idx = plain.find(text, pos)
+        if idx < 0:
+            continue
+        if coloured:
+            for k in range(idx, idx + len(text)):
+                mask[k] = True
+        pos = idx + len(text)
+
+    out, inside = [], False
+    for ch, flagged in zip(plain, mask):
+        on = flagged and not ch.isspace()
+        if on and not inside:
+            out.append(WX_START)
+            inside = True
+        elif not on and inside:
+            out.append(WX_END)
+            inside = False
+        out.append(ch)
+    if inside:
+        out.append(WX_END)
+
+    return "".join(out), plain
+
+
+def extract_weather_groups(page_texts, marked_text=None):
     start_page = None
 
     for i, text in enumerate(page_texts):
@@ -1650,18 +1758,26 @@ def extract_weather_groups(page_texts):
 
     for page_index in range(start_page, len(page_texts)):
         text = page_texts[page_index]
+        if marked_text is not None:
+            try:
+                text = marked_text(page_index)
+            except Exception:
+                text = page_texts[page_index]
 
         for raw in text.splitlines():
             line = re.sub(r"\s+", " ", raw).strip()
             if not line:
                 continue
 
+            # Markers must never confuse the keyword tests below.
+            probe = line.replace(WX_START, "").replace(WX_END, "")
+
             # The airport weather section ends dynamically when FlightGroup
             # starts its SIGMET/advisory material.  Do not allow any of that
             # material, or anything after it, into the weather output.
             if re.search(
                 r"^(?:SIGMET\(s\)|SIGMET\s+REPORTS?|No Volcanic Ash Advisories|No Tropical Cyclone Advisories|End of WX information)(?:\s|$)",
-                line,
+                probe,
                 re.IGNORECASE
             ):
                 weather_finished = True
@@ -1674,7 +1790,7 @@ def extract_weather_groups(page_texts):
 
             hm = re.match(
                 r"^\s*(?:Flight group apt|Adequate airport)\s+([A-Z]{4})\b",
-                line,
+                probe,
                 re.IGNORECASE
             )
 
@@ -1692,14 +1808,14 @@ def extract_weather_groups(page_texts):
             if not in_wx or current is None:
                 continue
 
-            if re.match(r"^METAR\b", line, re.IGNORECASE):
+            if re.match(r"^METAR\b", probe, re.IGNORECASE):
                 value = re.sub(r"^METAR\s+", "METAR ", line, flags=re.IGNORECASE)
                 value = re.sub(r"^(METAR\s+\d{6}Z)\s+METAR\s+", r"\1 ", value, flags=re.IGNORECASE)
                 current["metars"].append(value)
                 continue
 
-            if re.match(r"^TAF\b", line, re.IGNORECASE):
-                if re.match(r"^TAF\s+No TAF found\.?$", line, re.IGNORECASE):
+            if re.match(r"^TAF\b", probe, re.IGNORECASE):
+                if re.match(r"^TAF\s+No TAF found\.?$", probe, re.IGNORECASE):
                     continue
                 current["tafs"].append(line)
                 continue
@@ -1707,7 +1823,7 @@ def extract_weather_groups(page_texts):
             # Continuation lines belong to the most recent TAF.
             if current["tafs"] and not re.match(
                 r"^(?:METAR|TAF|Flight group apt|Adequate airport|The following|WX messages)\b",
-                line,
+                probe,
                 re.IGNORECASE
             ):
                 current["tafs"][-1] += " " + line
@@ -1816,7 +1932,10 @@ def build_results(pdf_file):
         results.append(data)
 
     notams = extract_and_filter_notams(all_text)
-    weather = extract_weather_groups(page_texts)
+    def marked_text(page_index):
+        return page_text_with_colour_marks(reader.pages[page_index])[0]
+
+    weather = extract_weather_groups(page_texts, marked_text)
 
     return {
         "flights": results,
@@ -2139,6 +2258,70 @@ def create_briefing(output, source_pdf):
             c.drawString(left + indent, y, current)
             y -= leading
 
+    def write_marked(text, size=None, indent=0):
+        """Like write_wrapped, but words between WX_START and WX_END are
+        written in bold and underlined (the print-friendly highlight)."""
+        nonlocal y
+
+        size = size or font_size
+        max_width = page_w - left - right - indent
+        space_w = stringWidth(" ", "Helvetica", size)
+
+        words, word, piece, styled = [], [], "", False
+        for ch in str(text) + " ":
+            if ch in (WX_START, WX_END) or ch.isspace():
+                if piece:
+                    word.append((piece, styled))
+                    piece = ""
+                if ch == WX_START:
+                    styled = True
+                elif ch == WX_END:
+                    styled = False
+                elif word:
+                    words.append(word)
+                    word = []
+            else:
+                piece += ch
+
+        def word_width(w):
+            return sum(
+                stringWidth(p, "Helvetica-Bold" if s else "Helvetica", size)
+                for p, s in w
+            )
+
+        lines, current, current_w = [], [], 0.0
+        for w in words:
+            ww = word_width(w)
+            add = ww if not current else space_w + ww
+            if current and current_w + add > max_width:
+                lines.append(current)
+                current, current_w = [w], ww
+            else:
+                current.append(w)
+                current_w += add
+        if current:
+            lines.append(current)
+
+        for line_words in lines:
+            if y < bottom:
+                c.showPage()
+                y = top
+            x = left + indent
+            for k, w in enumerate(line_words):
+                if k:
+                    x += space_w
+                for p, s in w:
+                    font = "Helvetica-Bold" if s else "Helvetica"
+                    c.setFont(font, size)
+                    c.drawString(x, y, p)
+                    pw = stringWidth(p, font, size)
+                    if s:
+                        c.setLineWidth(0.7)
+                        c.line(x, y - 1.4, x + pw, y - 1.4)
+                        c.setLineWidth(1)
+                    x += pw
+            y -= leading
+
     # --------------------------------------------------------
     # LOCKED MANUAL RTOW / OPERATIONAL BLOCK
     # --------------------------------------------------------
@@ -2285,6 +2468,8 @@ def create_briefing(output, source_pdf):
             write_wrapped(line_text, bold=True, size=9)
         elif re.match(r"^[A-Z]{2,4}\d{3,4}$", line_text):
             write_wrapped(line_text, bold=True, size=11)
+        elif WX_START in line_text:
+            write_marked(line_text)
         else:
             write_wrapped(line_text)
 
