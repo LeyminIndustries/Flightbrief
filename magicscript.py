@@ -1858,6 +1858,95 @@ def extract_weather_groups(page_texts, marked_text=None):
     }
 
 
+def find_flight_chart_blocks(page_texts):
+    """Each flight has its own group of weather chart pages (wind/temperature
+    prognostic chart, vertical cross section, significant weather chart),
+    followed by a SIGMET chart page that is not used.  Return one entry per
+    flight: {"pages": [...], "route": "FAOR-FALE", "valid": "0400"}."""
+    blocks = []
+    current = None
+
+    for i, text in enumerate(page_texts):
+        starts_block = (
+            re.search(r"WIND/TEMPERATURE", text)
+            and re.search(r"PROGNOSTIC\s+CHART", text)
+        )
+
+        if starts_block:
+            m = re.search(
+                r"PROGNOSTIC\s+CHART\s+([A-Z]{4})\s*-\s*([A-Z]{4})\s+VALID\s+(\d{4})",
+                text
+            )
+            current = {
+                "pages": [i],
+                "route": f"{m.group(1)}-{m.group(2)}" if m else None,
+                "valid": m.group(3) if m else None,
+            }
+            blocks.append(current)
+            continue
+
+        if current is None:
+            continue
+
+        # The SIGMET chart (and anything after it) ends the block.
+        if re.search(
+            r"SIGMET\s+REPORTS|SIGMET CHART|End of displayed on the chart SIGMET reports",
+            text,
+            re.IGNORECASE
+        ):
+            current = None
+            continue
+
+        if re.search(
+            r"VERTICAL CROSS SECTION|FIXED TIME PROGNOSTIC CHART|SIGNIFICANT WEATHER",
+            text,
+            re.IGNORECASE
+        ):
+            current["pages"].append(i)
+        else:
+            current = None
+
+    return blocks
+
+
+def _flight_minutes(value):
+    m = re.match(r"^\s*(\d+):(\d{2})\s*$", str(value or ""))
+    return int(m.group(1)) * 60 + int(m.group(2)) if m else -1
+
+
+def choose_chart_pages(page_texts, flights):
+    """Pages of the weather charts for the flight with the longest flight
+    time (the earliest of them if several are equal)."""
+    blocks = find_flight_chart_blocks(page_texts)
+
+    if not blocks or not flights:
+        return find_first_flight_chart_pages(page_texts), None
+
+    best = max(
+        range(len(flights)),
+        key=lambda i: (_flight_minutes(flights[i].get("flight_time")), -i)
+    )
+    flight = flights[best]
+    route = f'{flight.get("departure")}-{flight.get("destination")}'
+    etd = re.sub(r"\D", "", str(flight.get("etd") or ""))
+
+    # 1. same route and same valid time as the flight's departure time
+    for block in blocks:
+        if block["route"] == route and block["valid"] == etd:
+            return block["pages"], flight
+
+    # 2. same route (only if that is unambiguous)
+    same_route = [b for b in blocks if b["route"] == route]
+    if len(same_route) == 1:
+        return same_route[0]["pages"], flight
+
+    # 3. charts are in flight order
+    if best < len(blocks):
+        return blocks[best]["pages"], flight
+
+    return blocks[0]["pages"], flights[0]
+
+
 def find_first_flight_chart_pages(page_texts):
     chart_start = None
     sigmet_start = None
@@ -1944,6 +2033,10 @@ def build_results(pdf_file):
         return page_text_with_colour_marks(reader.pages[page_index])[0]
 
     weather = extract_weather_groups(page_texts, marked_text)
+
+    chart_pages, chart_flight = choose_chart_pages(page_texts, results)
+    weather["chart_pages"] = chart_pages
+    weather["chart_flight"] = chart_flight
 
     return {
         "flights": results,
@@ -2558,9 +2651,19 @@ def main():
         "TAFs retained:",
         sum(len(a["tafs"]) for a in output["weather"].get("airports", []))
     )
+    chart_flight = output["weather"].get("chart_flight")
     print(
-        "First-flight weather chart pages:",
-        len(output["weather"].get("chart_pages", []))
+        "Weather chart pages:",
+        len(output["weather"].get("chart_pages", [])),
+        (
+            "(longest flight: %s %s-%s %s)" % (
+                chart_flight.get("flight"),
+                chart_flight.get("departure"),
+                chart_flight.get("destination"),
+                chart_flight.get("flight_time"),
+            )
+            if chart_flight else ""
+        )
     )
     print("FlightYoke.pdf created")
     print("Briefing.pdf created")
